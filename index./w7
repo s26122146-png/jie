@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小眾秘境地圖｜好友自拍足跡地圖</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Google Fonts: 日系圓潤手寫感與清晰黑體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: {
+              50: '#FDFBF7',
+              100: '#FAF7F0',
+              200: '#F2ECE1',
+              300: '#E5DDD0',
+            },
+            morandi: {
+              light: '#8FAAB5',
+              DEFAULT: '#6B8E9B',
+              dark: '#52727E',
+            },
+            forest: {
+              light: '#8A9A86',
+              DEFAULT: '#5C6E58',
+              dark: '#3E4C3B',
+            },
+            earth: {
+              DEFAULT: '#7C6D62',
+              dark: '#4A4038',
+            }
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            maru: ['"Zen Maru Gothic"', '"Noto Sans TC"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #FAF7F0;
+      font-family: 'Noto Sans TC', sans-serif;
+      color: #4A4038;
+    }
+
+    /* 強制全螢幕地圖容器 */
+    #map {
+      position: fixed;
+      inset: 0;
+      height: 100vh;
+      width: 100vw;
+      z-index: 1;
+      background-color: #F2ECE1;
+    }
+
+    /* 日系森系微調地圖色調（保持 OSM 清晰度並帶點暖陽感） */
+    .leaflet-tile-pane {
+      filter: sepia(8%) saturate(92%) brightness(101%);
+    }
+
+    /* 自訂圓形自拍圖釘樣式 */
+    .selfie-pin-wrapper {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .selfie-pin-wrapper:hover {
+      transform: scale(1.12);
+      z-index: 999 !important;
+    }
+    .selfie-pin-avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      object-fit: cover;
+      border: 3.5px solid #FAF7F0;
+      box-shadow: 0 6px 14px rgba(74, 64, 56, 0.28), 0 0 0 2px #6B8E9B;
+      background-color: #E5DDD0;
+    }
+    .selfie-pin-pointer {
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 8px solid #6B8E9B;
+    }
+    .selfie-pin-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: 9999px;
+      background-color: #D9534F;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #FAF7F0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    /* 目前位置脈衝指示點 */
+    .user-location-marker {
+      position: relative;
+      width: 22px;
+      height: 22px;
+    }
+    .user-location-dot {
+      position: absolute;
+      inset: 3px;
+      background-color: #6B8E9B;
+      border: 2.5px solid #FAF7F0;
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      z-index: 2;
+    }
+    .user-location-pulse {
+      position: absolute;
+      inset: -6px;
+      background-color: rgba(107, 142, 155, 0.35);
+      border-radius: 50%;
+      animation: pulseRing 2s infinite ease-out;
+      z-index: 1;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.6); opacity: 0.9; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    /* Leaflet Popup 日系露營卡片風格覆寫 */
+    .leaflet-popup-content-wrapper {
+      background-color: #FAF7F0 !important;
+      color: #4A4038 !important;
+      border-radius: 18px !important;
+      border: 2px solid #E5DDD0 !important;
+      box-shadow: 0 12px 28px rgba(74, 64, 56, 0.22) !important;
+      padding: 0 !important;
+      overflow: hidden;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 260px !important;
+    }
+    .leaflet-popup-tip {
+      background-color: #FAF7F0 !important;
+      border: 1px solid #E5DDD0;
+    }
+    .leaflet-container a.leaflet-popup-close-button {
+      top: 8px !important;
+      right: 8px !important;
+      width: 26px !important;
+      height: 26px !important;
+      background: rgba(250, 247, 240, 0.88) !important;
+      border-radius: 50% !important;
+      color: #4A4038 !important;
+      font-size: 16px !important;
+      line-height: 24px !important;
+      text-align: center !important;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.12);
+      z-index: 10;
+    }
+
+    /* 隱藏卷軸 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全螢幕地圖容器 -->
+  <div id="map"></div>
+
+  <!-- 1. 登入遮罩 Modal -->
+  <div id="loginModal" class="fixed inset-0 z-50 flex items-center justify-center bg-earth-dark/45 backdrop-blur-sm p-4 transition-opacity duration-300">
+    <div class="w-full max-w-sm rounded-3xl bg-cream-100 border-2 border-cream-300 p-6 shadow-2xl relative overflow-hidden">
+      <!-- 頂部森系露營裝飾條 -->
+      <div class="flex items-center justify-center gap-2 mb-2 text-forest">
+        <span class="text-xl">🌲</span>
+        <span class="text-xs font-bold tracking-widest uppercase bg-cream-200 px-3 py-1 rounded-full border border-cream-300">
+          Camp & Explore
+        </span>
+        <span class="text-xl">⛺</span>
+      </div>
+
+      <h1 class="font-maru text-2xl font-bold text-center text-earth-dark tracking-wide">
+        小眾秘境地圖
+      </h1>
+      <p class="text-xs text-center text-earth mt-1 mb-6">
+        與同行夥伴分享私房露營點與即時自拍足跡
+      </p>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="inputUserName" class="block text-xs font-bold text-earth-dark mb-1.5 ml-1">
+            你的探險暱稱
+          </label>
+          <input
+            type="text"
+            id="inputUserName"
+            required
+            maxlength="16"
+            placeholder="例如：山系阿傑、露營小鹿"
+            class="w-full px-4 py-3 rounded-2xl bg-cream-50 border border-cream-300 text-earth-dark placeholder-earth/40 text-sm focus:outline-none focus:border-morandi focus:ring-2 focus:ring-morandi/25 transition"
+          />
+        </div>
+
+        <div>
+          <label for="inputRoomCode" class="block text-xs font-bold text-earth-dark mb-1.5 ml-1">
+            秘密基地房號（Room Code）
+          </label>
+          <div class="relative">
+            <input
+              type="text"
+              id="inputRoomCode"
+              required
+              maxlength="20"
+              placeholder="輸入相同房號即可共享地圖"
+              class="w-full px-4 py-3 rounded-2xl bg-cream-50 border border-cream-300 text-earth-dark placeholder-earth/40 text-sm focus:outline-none focus:border-morandi focus:ring-2 focus:ring-morandi/25 transition"
+            />
+            <button
+              type="button"
+              id="randomRoomBtn"
+              title="隨機產生房號"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs bg-cream-200 hover:bg-cream-300 text-earth-dark px-2.5 py-1.5 rounded-xl font-medium transition"
+            >
+              🎲 隨機
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full mt-2 py-3.5 rounded-2xl bg-morandi hover:bg-morandi-dark active:scale-[0.98] text-white font-bold text-sm tracking-wider shadow-lg shadow-morandi/30 transition flex items-center justify-center gap-2"
+        >
+          <span>出發探索秘境</span>
+          <span>🧭</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 頂部懸浮控制列 -->
+  <header id="topBar" class="hidden fixed top-3 left-3 right-3 z-20 pointer-events-none">
+    <div class="max-w-xl mx-auto bg-cream-100/95 backdrop-blur-md border border-cream-300 rounded-2xl px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-forest/15 border border-forest/25 flex items-center justify-center text-lg shrink-0">
+          🏕️
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="font-maru font-bold text-sm text-earth-dark truncate">小眾秘境地圖</span>
+            <span id="syncIndicator" class="inline-block w-2 h-2 rounded-full bg-forest" title="已連線同步"></span>
+          </div>
+          <div class="text-[11px] text-earth truncate flex items-center gap-1.5">
+            <span>房號：<strong id="displayRoomCode" class="text-morandi-dark">---</strong></span>
+            <span>•</span>
+            <span id="displayUserName" class="truncate">---</span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        id="copyInviteBtn"
+        type="button"
+        class="shrink-0 px-3 py-2 rounded-xl bg-morandi hover:bg-morandi-dark active:scale-95 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5"
+      >
+        <span>🔗</span>
+        <span>複製邀請連結</span>
+      </button>
+    </div>
+
+    <!-- 座標微調提示膠囊 -->
+    <div class="max-w-xl mx-auto mt-2 flex justify-center pointer-events-none">
+      <div class="bg-cream-100/90 backdrop-blur-sm border border-cream-300/80 text-earth text-[11px] px-3 py-1 rounded-full shadow-sm">
+        💡 點擊地圖任意處可手動微調打卡位置
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. 底部懸浮控制列 -->
+  <footer id="bottomBar" class="hidden fixed bottom-5 left-3 right-3 z-20 pointer-events-none">
+    <div class="max-w-md mx-auto flex items-center justify-center gap-3 pointer-events-auto">
+      <!-- 重新定位按鈕 -->
+      <button
+        id="relocateBtn"
+        type="button"
+        class="px-4 py-3.5 rounded
