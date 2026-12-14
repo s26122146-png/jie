@@ -1,0 +1,2751 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafe Diary｜全台咖啡廳探索與分享平台</title>
+
+  <!-- Google Fonts: 日系雜誌襯線體、手寫感英文字體與清晰黑體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Sans+TC:wght@300;400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF8F5',
+            offwhite: '#F4EFEA',
+            milktea: '#A68A72',
+            coffee: '#5C4738',
+            espresso: '#3A2E25',
+            sage: '#879886',
+            apricot: '#E6CBB3',
+            latte: '#EAE1D6'
+          },
+          fontFamily: {
+            serif: ['"Noto Serif TC"', '"Cormorant Garamond"', 'serif'],
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            handwriting: ['"Caveat"', '"Noto Serif TC"', 'cursive']
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(92, 71, 56, 0.08)',
+            hover: '0 18px 36px -12px rgba(92, 71, 56, 0.14)'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js 地圖套件 (無需 API Key 即可呈現高質感暖色地圖) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #3A2E25;
+      font-family: 'Noto Sans TC', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 細緻捲軸樣式 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FAF8F5;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6C7B8;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A68A72;
+    }
+
+    /* 卡片微幅上浮過場 */
+    .magazine-card {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .magazine-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 36px -12px rgba(92, 71, 56, 0.14);
+    }
+
+    /* 地圖樣式微調，使地圖色調融入日系奶油質感 */
+    .leaflet-container {
+      font-family: 'Noto Sans TC', sans-serif !important;
+      background-color: #F4EFEA !important;
+      z-index: 10;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #FAF8F5;
+      color: #3A2E25;
+      border-radius: 16px;
+      box-shadow: 0 12px 28px rgba(58, 46, 37, 0.15);
+      border: 1px solid #EAE1D6;
+      padding: 0;
+      overflow: hidden;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 240px !important;
+    }
+    .leaflet-popup-tip {
+      background: #FAF8F5;
+    }
+
+    /* 淡入動畫 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-apricot/60 selection:text-espresso">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-latte/80 transition-all">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-20">
+        <!-- Brand Logo with Minimalist Botanical & Coffee Cup Line Art -->
+        <button onclick="navigateTo('home')" class="flex items-center gap-3 group text-left focus:outline-none">
+          <div class="w-10 h-10 rounded-full bg-offwhite border border-latte flex items-center justify-center text-coffee group-hover:bg-apricot/40 transition-colors">
+            <!-- 極簡咖啡杯與葉片線條插畫 -->
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1"/>
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
+              <path d="M6 2c0 1.5 1.5 2 1.5 3.5"/>
+              <path d="M10 2c0 1.5 1.5 2 1.5 3.5"/>
+              <path d="M14 2c0 1.5 1.5 2 1.5 3.5"/>
+            </svg>
+          </div>
+          <div>
+            <span class="font-handwriting text-2xl sm:text-3xl font-semibold tracking-wide text-coffee block leading-none">Cafe Diary</span>
+            <span class="text-[11px] tracking-[0.2em] text-milktea block mt-0.5">全台咖啡廳探索手札</span>
+          </div>
+        </button>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden md:flex items-center gap-1 lg:gap-2">
+          <button data-nav="home" onclick="navigateTo('home')" class="nav-btn px-3.5 py-2 rounded-full text-sm font-medium transition-colors">首頁</button>
+          <button data-nav="explore" onclick="navigateTo('explore')" class="nav-btn px-3.5 py-2 rounded-full text-sm font-medium transition-colors">探索咖啡廳</button>
+          <button data-nav="map" onclick="navigateTo('map')" class="nav-btn px-3.5 py-2 rounded-full text-sm font-medium transition-colors">地圖探索</button>
+          <button data-nav="reviews" onclick="navigateTo('reviews')" class="nav-btn px-3.5 py-2 rounded-full text-sm font-medium transition-colors">探店分享</button>
+          <button data-nav="account" onclick="navigateTo('account')" class="nav-btn px-3.5 py-2 rounded-full text-sm font-medium transition-colors">會員中心</button>
+        </nav>
+
+        <!-- Right Controls: DB Status & Auth Button -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- 資料庫連線模式指示與設定按鈕 -->
+          <button onclick="openSupabaseModal()" title="設定 Supabase 資料庫連線" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border border-latte bg-offwhite/80 text-coffee hover:bg-apricot/30 transition-colors">
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-sage"></span>
+            <span id="db-status-label">本機示範庫</span>
+          </button>
+
+          <!-- 會員快速入口 -->
+          <div id="header-auth-area"></div>
+
+          <!-- Mobile Hamburger -->
+          <button onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-xl text-coffee hover:bg-offwhite" aria-label="開啟選單">
+            <i data-lucide="menu" class="w-6 h-6"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden bg-cream border-b border-latte px-4 pt-2 pb-5 space-y-1.5">
+      <button data-nav="home" onclick="navigateTo('home'); toggleMobileMenu()" class="nav-btn block w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium">首頁 Home</button>
+      <button data-nav="explore" onclick="navigateTo('explore'); toggleMobileMenu()" class="nav-btn block w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium">探索咖啡廳 Explore</button>
+      <button data-nav="map" onclick="navigateTo('map'); toggleMobileMenu()" class="nav-btn block w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium">地圖探索 Map</button>
+      <button data-nav="reviews" onclick="navigateTo('reviews'); toggleMobileMenu()" class="nav-btn block w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium">探店分享 Reviews</button>
+      <button data-nav="account" onclick="navigateTo('account'); toggleMobileMenu()" class="nav-btn block w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium">會員中心 My Account</button>
+      <div class="pt-2 border-t border-latte/70 flex items-center justify-between px-2">
+        <button onclick="openSupabaseModal(); toggleMobileMenu()" class="inline-flex items-center gap-1.5 text-xs text-milktea hover:text-coffee py-1">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>Supabase 資料庫設定與 SQL</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 示範資料聲明橫幅 ==================== -->
+  <div class="bg-offwhite/90 border-b border-latte/60 text-center py-1.5 px-4 text-xs text-coffee/80">
+    <span>☕ 歡迎來到 Cafe Diary！目前收錄 22 筆全台咖啡廳<strong>【示範測試資料】</strong>供探索體驗，點擊右上角可隨時串接您的 Supabase 資料庫。</span>
+  </div>
+
+  <!-- ==================== 主內容區塊 (動態切換 6 大頁面) ==================== -->
+  <main id="app-main" class="flex-1"></main>
+
+  <!-- ==================== 頁尾 Footer ==================== -->
+  <footer class="bg-offwhite border-t border-latte mt-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
+        <div>
+          <div class="flex items-center gap-2.5 mb-3">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5C4738" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1"/>
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
+              <path d="M6 2c0 1.5 1.5 2 1.5 3.5"/>
+              <path d="M10 2c0 1.5 1.5 2 1.5 3.5"/>
+            </svg>
+            <span class="font-handwriting text-2xl font-semibold text-coffee">Cafe Diary</span>
+          </div>
+          <p class="text-sm text-coffee/75 leading-relaxed max-w-sm">
+            一本屬於台灣咖啡迷的生活手札。在忙碌日常的縫隙裡，為自己尋覓一處有手沖香氣與溫柔光影的咖啡角落。
+          </p>
+        </div>
+
+        <div>
+          <h4 class="font-serif text-sm font-semibold text-coffee tracking-wider mb-3">探索指南</h4>
+          <ul class="space-y-2 text-sm text-coffee/75">
+            <li><button onclick="navigateTo('explore')" class="hover:text-coffee transition-colors">全台咖啡廳名錄</button></li>
+            <li><button onclick="navigateTo('map')" class="hover:text-coffee transition-colors">地圖散步與附近搜尋</button></li>
+            <li><button onclick="navigateTo('reviews')" class="hover:text-coffee transition-colors">最新會員探店隨筆</button></li>
+            <li><button onclick="openSupabaseModal()" class="hover:text-coffee transition-colors">資料庫架構與 Supabase 串接設定</button></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="font-serif text-sm font-semibold text-coffee tracking-wider mb-3">熱門城市特集</h4>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="quickCityExplore('台北市')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">台北市</button>
+            <button onclick="quickCityExplore('新北市')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">新北市</button>
+            <button onclick="quickCityExplore('桃園市')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">桃園市</button>
+            <button onclick="quickCityExplore('台中市')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">台中市</button>
+            <button onclick="quickCityExplore('台南市')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">台南市</button>
+            <button onclick="quickCityExplore('高雄市')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">高雄市</button>
+            <button onclick="quickCityExplore('屏東縣')" class="px-3 py-1 rounded-full bg-cream border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">屏東縣</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-latte/70 mt-8 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-milktea gap-2">
+        <p>© 2026 Cafe Diary｜全台咖啡廳探索與分享平台. All rights reserved.</p>
+        <p>註：本平台內建咖啡廳資料皆標示為【示範測試資料】，僅供功能展示與測試。</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== 通用提示訊息 Toast ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 會員登入 / 註冊 Modal ==================== -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-cream border border-latte rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative animate-fade-in">
+      <button onclick="closeAuthModal()" class="absolute top-5 right-5 p-2 rounded-full text-milktea hover:bg-offwhite hover:text-coffee transition-colors">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="text-center mb-6">
+        <span class="font-handwriting text-3xl text-coffee">Cafe Diary</span>
+        <h3 id="auth-modal-title" class="font-serif text-xl font-semibold text-espresso mt-1">歡迎回來，咖啡旅人</h3>
+        <p class="text-xs text-milktea mt-1">登入後即可收藏心儀咖啡廳並撰寫探店心得</p>
+      </div>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 bg-offwhite p-1 rounded-2xl mb-6 border border-latte/60">
+        <button id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-xl text-sm font-medium bg-cream text-coffee shadow-xs transition-all">會員登入</button>
+        <button id="tab-signup" onclick="switchAuthTab('signup')" class="py-2 rounded-xl text-sm font-medium text-milktea hover:text-coffee transition-all">註冊帳號</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="auth-username-group" class="hidden">
+          <label class="block text-xs font-medium text-coffee mb-1.5">會員暱稱</label>
+          <input type="text" id="auth-username" placeholder="例如：手沖日常的小林" class="w-full px-4 py-2.5 rounded-xl bg-white border border-latte text-sm focus:outline-none focus:border-milktea" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-coffee mb-1.5">電子信箱 Email</label>
+          <input type="email" id="auth-email" required placeholder="traveler@cafediary.tw" class="w-full px-4 py-2.5 rounded-xl bg-white border border-latte text-sm focus:outline-none focus:border-milktea" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-coffee mb-1.5">密碼 Password</label>
+          <input type="password" id="auth-password" required minlength="6" placeholder="請輸入至少 6 碼密碼" class="w-full px-4 py-2.5 rounded-xl bg-white border border-latte text-sm focus:outline-none focus:border-milktea" />
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-coffee text-cream font-medium text-sm hover:bg-espresso transition-colors shadow-soft">
+          立即登入
+        </button>
+      </form>
+
+      <!-- 快速體驗帳號按鈕 -->
+      <div class="mt-5 pt-4 border-t border-latte/70 text-center">
+        <button type="button" onclick="quickDemoLogin()" class="text-xs text-sage hover:text-coffee underline underline-offset-4 transition-colors">
+          一鍵使用示範會員帳號快速登入體驗
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 撰寫 / 編輯探店心得 Modal ==================== -->
+  <div id="review-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-cream border border-latte rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-8 animate-fade-in">
+      <button onclick="closeReviewModal()" class="absolute top-5 right-5 p-2 rounded-full text-milktea hover:bg-offwhite hover:text-coffee transition-colors">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <h3 id="review-modal-title" class="font-serif text-xl font-semibold text-espresso mb-1">撰寫探店隨筆</h3>
+      <p class="text-xs text-milktea mb-5">分享這間咖啡廳的豆子風味、甜點口感與空間氛圍</p>
+
+      <form id="review-form" onsubmit="handleReviewSubmit(event)" class="space-y-4">
+        <input type="hidden" id="review-edit-id" value="" />
+
+        <div>
+          <label class="block text-xs font-medium text-coffee mb-1.5">選擇咖啡廳 *</label>
+          <select id="review-cafe-select" required class="w-full px-4 py-2.5 rounded-xl bg-white border border-latte text-sm focus:outline-none focus:border-milktea"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-coffee mb-1.5">整體星級評分 *</label>
+          <div id="star-rating-picker" class="flex items-center gap-1.5">
+            <!-- JS 動態生成 1-5 星 -->
+          </div>
+          <input type="hidden" id="review-rating-value" value="5" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-coffee mb-1.5">探店心得內容 *</label>
+          <textarea id="review-content" rows="4" required placeholder="寫下你的咖啡體驗、推薦餐點、光線與座位舒適度..." class="w-full px-4 py-3 rounded-xl bg-white border border-latte text-sm focus:outline-none focus:border-milktea leading-relaxed"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-coffee mb-1.5">上傳咖啡廳照片（選填）</label>
+          <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+            <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-offwhite border border-latte text-xs font-medium text-coffee hover:bg-apricot/40 transition-colors">
+              <i data-lucide="image-plus" class="w-4 h-4"></i>
+              <span>選擇本機照片</span>
+              <input type="file" id="review-image-file" accept="image/*" onchange="handleReviewImageUpload(event)" class="hidden" />
+            </label>
+            <span class="text-xs text-milktea">或貼上圖片網址：</span>
+          </div>
+          <input type="url" id="review-image-url" placeholder="https://images.unsplash.com/..." oninput="previewReviewImageUrl(this.value)" class="mt-2 w-full px-3.5 py-2 rounded-xl bg-white border border-latte text-xs focus:outline-none focus:border-milktea" />
+          <div id="review-image-preview-wrap" class="hidden mt-3 relative rounded-2xl overflow-hidden border border-latte h-40">
+            <img id="review-image-preview" src="" alt="預覽圖" class="w-full h-full object-cover" />
+            <button type="button" onclick="clearReviewImage()" class="absolute top-2 right-2 bg-espresso/70 text-cream text-xs px-2.5 py-1 rounded-full hover:bg-espresso">移除照片</button>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-3">
+          <button type="button" onclick="closeReviewModal()" class="px-5 py-2.5 rounded-xl border border-latte text-sm text-coffee hover:bg-offwhite transition-colors">取消</button>
+          <button type="submit" id="review-submit-btn" class="px-6 py-2.5 rounded-xl bg-coffee text-cream text-sm font-medium hover:bg-espresso transition-colors shadow-soft">發布心得</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 確認刪除對話框 (取代 window.confirm) ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-cream border border-latte rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-fade-in">
+      <h4 id="confirm-modal-title" class="font-serif text-lg font-semibold text-espresso">確定要刪除這篇探店文章嗎？</h4>
+      <p id="confirm-modal-desc" class="text-xs text-milktea mt-2 leading-relaxed">刪除後將無法復原，確定要繼續嗎？</p>
+      <div class="mt-6 flex justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-latte text-xs font-medium text-coffee hover:bg-offwhite">取消</button>
+        <button id="confirm-modal-ok" class="px-4 py-2 rounded-xl bg-red-700/90 text-cream text-xs font-medium hover:bg-red-800">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Supabase 資料庫設定 & SQL Schema Modal ==================== -->
+  <div id="supabase-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-cream border border-latte rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative my-8 animate-fade-in">
+      <button onclick="closeSupabaseModal()" class="absolute top-5 right-5 p-2 rounded-full text-milktea hover:bg-offwhite hover:text-coffee">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="flex items-center gap-2.5 mb-2">
+        <span class="p-2 rounded-xl bg-sage/20 text-sage"><i data-lucide="database" class="w-5 h-5"></i></span>
+        <div>
+          <h3 class="font-serif text-xl font-semibold text-espresso">Supabase 資料庫與驗證串接設定</h3>
+          <p class="text-xs text-milktea">填入您的專案連線資訊即可切換為雲端真實資料庫（不填寫亦可完整離線運作）</p>
+        </div>
+      </div>
+
+      <div class="mt-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-coffee mb-1">SUPABASE_URL</label>
+            <input type="url" id="sb-url-input" placeholder="https://xxxx.supabase.co" class="w-full px-3.5 py-2 rounded-xl bg-white border border-latte text-xs focus:outline-none focus:border-milktea" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-coffee mb-1">SUPABASE_ANON_KEY (Public)</label>
+            <input type="text" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-latte text-xs focus:outline-none focus:border-milktea" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="saveSupabaseConfig()" class="px-5 py-2 rounded-xl bg-coffee text-cream text-xs font-medium hover:bg-espresso transition-colors">儲存並連線 Supabase</button>
+          <button onclick="resetSupabaseConfig()" class="px-4 py-2 rounded-xl border border-latte text-xs text-coffee hover:bg-offwhite transition-colors">切回本機示範模式</button>
+        </div>
+
+        <!-- SQL Schema & RLS 教學區塊 -->
+        <div class="pt-4 border-t border-latte/70">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-coffee">📋 Supabase 資料表與 RLS 權限建置 SQL（一鍵複製到 SQL Editor 執行）</span>
+            <button onclick="copySqlSchema()" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-offwhite border border-latte text-xs text-coffee hover:bg-apricot/40">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>複製 SQL</span>
+            </button>
+          </div>
+          <pre id="supabase-sql-code" class="bg-espresso text-cream/90 p-4 rounded-2xl text-[11px] leading-relaxed overflow-x-auto max-h-56 font-mono">-- 1. 建立 Profiles 資料表
+create table if not exists public.profiles (
+  id uuid references auth.users on delete cascade primary key,
+  username text,
+  avatar_url text,
+  created_at timestamptz default now()
+);
+
+-- 2. 建立 Cafes 資料表
+create table if not exists public.cafes (
+  id uuid default gen_random_uuid() primary key,
+  name text not null,
+  city text not null,
+  district text not null,
+  address text not null,
+  description text,
+  category text,
+  price_range text,
+  opening_hours text,
+  image_url text,
+  latitude double precision,
+  longitude double precision,
+  created_at timestamptz default now()
+);
+
+-- 3. 建立 Favorites 資料表
+create table if not exists public.favorites (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  cafe_id uuid references public.cafes(id) on delete cascade not null,
+  created_at timestamptz default now(),
+  unique(user_id, cafe_id)
+);
+
+-- 4. 建立 Reviews 資料表
+create table if not exists public.reviews (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  cafe_id uuid references public.cafes(id) on delete cascade not null,
+  rating int check (rating >= 1 and rating <= 5) not null,
+  content text not null,
+  image_url text,
+  created_at timestamptz default now()
+);
+
+-- 5. 啟用 Row Level Security (RLS)
+alter table public.profiles enable row level security;
+alter table public.cafes enable row level security;
+alter table public.favorites enable row level security;
+alter table public.reviews enable row level security;
+
+-- Profiles 權限
+create policy "Public profiles viewable" on public.profiles for select using (true);
+create policy "Users insert own profile" on public.profiles for insert with check (auth.uid() = id);
+create policy "Users update own profile" on public.profiles for update using (auth.uid() = id);
+
+-- Cafes 權限 (所有人可瀏覽)
+create policy "Cafes viewable by everyone" on public.cafes for select using (true);
+
+-- Favorites 權限 (會員僅能管理自己的收藏)
+create policy "Users view own favorites" on public.favorites for select using (auth.uid() = user_id);
+create policy "Users insert own favorites" on public.favorites for insert with check (auth.uid() = user_id);
+create policy "Users delete own favorites" on public.favorites for delete using (auth.uid() = user_id);
+
+-- Reviews 權限 (所有人可讀，會員僅能新增/修改/刪除自己的心得)
+create policy "Reviews viewable by everyone" on public.reviews for select using (true);
+create policy "Users insert own reviews" on public.reviews for insert with check (auth.uid() = user_id);
+create policy "Users update own reviews" on public.reviews for update using (auth.uid() = user_id);
+create policy "Users delete own reviews" on public.reviews for delete using (auth.uid() = user_id);</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 核心應用程式邏輯 ==================== -->
+  <script>
+    /**
+     * Cafe Diary 核心資料與狀態管理
+     * 支援雙模式：
+     * 1. 內建完整本機持久化資料庫 (LocalStorage + 22筆全台示範測試資料)
+     * 2. 連線真實 Supabase 專案 (Auth + PostgreSQL + Storage)
+     */
+
+    // 精選高品質咖啡廳攝影圖庫 (皆經過穩定性篩選，並附有 onerror 備援機制)
+    const CAFE_IMAGES = {
+      hero: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1600&q=80',
+      fallback: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80',
+      list: [
+        'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1497935586351-b67a49e012bf?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1521017432531-fbd92d768814?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1559925393-8be0ec4767c8?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1453614512568-c4024d13c247?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1498804103079-a6351b050096?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1485182708500-e8f1f318ba72?auto=format&fit=crop&w=900&q=80'
+      ]
+    };
+
+    // 22 間全台咖啡廳初始示範測試資料 (涵蓋北中南與屏東，明確標註【示範測試資料】)
+    const INITIAL_DEMO_CAFES = [
+      {
+        id: 'cafe-01',
+        name: '木漏れ日珈琲 Komorebi【示範測試資料】',
+        city: '台北市',
+        district: '大安區',
+        address: '台北市大安區青田街7巷12號（示範地址）',
+        description: '藏身於青田街老樹綠蔭下的木質調咖啡屋，午後陽光透過日式木窗灑落在手沖吧台上。主打中淺焙衣索比亞單品與每日限量和三盆糖布丁。',
+        category: '手沖精品',
+        price_range: '$$',
+        opening_hours: '10:00 - 19:00（週二公休・測試資料）',
+        features: ['手沖單品', '昭和布丁', '安靜閱讀', '免費Wi-Fi'],
+        image_url: CAFE_IMAGES.list[0],
+        latitude: 25.0276,
+        longitude: 121.5324,
+        created_at: '2026-01-10T09:00:00Z'
+      },
+      {
+        id: 'cafe-02',
+        name: '赤峰二樓窗景喫茶【示範測試資料】',
+        city: '台北市',
+        district: '大同區',
+        address: '台北市大同區赤峰街49巷8號2樓（示範地址）',
+        description: '沿著磨石子樓梯走上二樓，保留老宅鐵窗花與溫潤胡桃木桌椅。提供自家烘焙深焙法蘭絨手沖與微苦抹茶戚風蛋糕。',
+        category: '老宅文青',
+        price_range: '$$',
+        opening_hours: '11:00 - 20:00（測試資料）',
+        features: ['老宅改建', '自家烘焙', '戚風蛋糕', '近捷運站'],
+        image_url: CAFE_IMAGES.list[1],
+        latitude: 25.0558,
+        longitude: 121.5203,
+        created_at: '2026-01-12T10:30:00Z'
+      },
+      {
+        id: 'cafe-03',
+        name: '富錦樹影慢時光【示範測試資料】',
+        city: '台北市',
+        district: '松山區',
+        address: '台北市松山區富錦街382號（示範地址）',
+        description: '民生社區林蔭大道旁的寬敞選物咖啡空間，擁有大片落地窗與戶外綠意座位，適合帶著筆電或一本小說度過慵懶早晨。',
+        category: '不限時工作',
+        price_range: '$$$',
+        opening_hours: '09:00 - 18:30（測試資料）',
+        features: ['不限時', '插座充足', '早午餐盤', '寵物友善'],
+        image_url: CAFE_IMAGES.list[2],
+        latitude: 25.0609,
+        longitude: 121.5618,
+        created_at: '2026-01-14T08:15:00Z'
+      },
+      {
+        id: 'cafe-04',
+        name: '溫州街深夜微光咖啡【示範測試資料】',
+        city: '台北市',
+        district: '大安區',
+        address: '台北市大安區溫州街74巷5號（示範地址）',
+        description: '為夜貓子與文字工作者點亮一盞暖黃檯燈。供應無咖啡因國寶茶拿鐵、大人味提拉米蘇與深夜手沖單品。',
+        category: '深夜咖啡',
+        price_range: '$$',
+        opening_hours: '14:00 - 01:00（測試資料）',
+        features: ['營業至深夜', '插座充足', '提拉米蘇', '安靜氛圍'],
+        image_url: CAFE_IMAGES.list[3],
+        latitude: 25.0205,
+        longitude: 121.5338,
+        created_at: '2026-01-15T14:00:00Z'
+      },
+      {
+        id: 'cafe-05',
+        name: '淡水河畔夕陽焙煎所【示範測試資料】',
+        city: '新北市',
+        district: '淡水區',
+        address: '新北市淡水區中正路251號（示範地址）',
+        description: '面朝淡水河口的老紅磚倉庫改建空間，傍晚時分可欣賞金色夕陽映照水面，推薦海鹽焦糖拿鐵與肉桂捲。',
+        category: '景觀海景',
+        price_range: '$$',
+        opening_hours: '11:00 - 20:30（測試資料）',
+        features: ['河岸夕陽', '肉桂捲', '戶外座位', '自家烘焙'],
+        image_url: CAFE_IMAGES.list[4],
+        latitude: 25.1712,
+        longitude: 121.4368,
+        created_at: '2026-01-16T11:00:00Z'
+      },
+      {
+        id: 'cafe-06',
+        name: '九份山城雲霧茶咖【示範測試資料】',
+        city: '新北市',
+        district: '瑞芳區',
+        address: '新北市瑞芳區豎崎路35號（示範地址）',
+        description: '依山而建的石屋咖啡館，推開木窗即可遠眺基隆嶼與山嵐雲海。結合台灣坪林包種茶與精品濃縮的特調拿鐵別具風味。',
+        category: '景觀海景',
+        price_range: '$$$',
+        opening_hours: '10:30 - 19:00（測試資料）',
+        features: ['山海景觀', '茶咖特調', '老石屋', '手作司康'],
+        image_url: CAFE_IMAGES.list[5],
+        latitude: 25.1095,
+        longitude: 121.8442,
+        created_at: '2026-01-18T10:00:00Z'
+      },
+      {
+        id: 'cafe-07',
+        name: '板橋巷弄白日夢甜點室【示範測試資料】',
+        city: '新北市',
+        district: '板橋區',
+        address: '新北市板橋區文化路一段188巷9號（示範地址）',
+        description: '純白與亞麻色交織的韓日系小清新甜點店，每日清晨現烤季節水果千層與巴斯克乳酪蛋糕，搭配清爽冷萃咖啡。',
+        category: '甜點下午茶',
+        price_range: '$$',
+        opening_hours: '12:00 - 20:00（週一公休・測試資料）',
+        features: ['水果千層', '巴斯克乳酪', '自然採光', '冷萃咖啡'],
+        image_url: CAFE_IMAGES.list[6],
+        latitude: 25.0188,
+        longitude: 121.4685,
+        created_at: '2026-01-20T12:00:00Z'
+      },
+      {
+        id: 'cafe-08',
+        name: '中壢老街紅磚書屋咖啡【示範測試資料】',
+        city: '桃園市',
+        district: '中壢區',
+        address: '桃園市中壢區大同路86號（示範地址）',
+        description: '由八十年歷史老診所改造而成的複合式書店咖啡館，書架上陳列獨立刊物與設計書籍，提供不限時閱讀與手沖單品。',
+        category: '老宅文青',
+        price_range: '$',
+        opening_hours: '10:00 - 21:00（測試資料）',
+        features: ['獨立書店', '不限時', '平價手沖', '插座充足'],
+        image_url: CAFE_IMAGES.list[7],
+        latitude: 24.9562,
+        longitude: 121.2241,
+        created_at: '2026-01-22T09:30:00Z'
+      },
+      {
+        id: 'cafe-09',
+        name: '大溪木藝町家珈琲【示範測試資料】',
+        city: '桃園市',
+        district: '大溪區',
+        address: '桃園市大溪區普濟路42號（示範地址）',
+        description: '鄰近大溪老街的日式檜木宿舍群旁，店內使用在地木藝師手作托盤盛裝咖啡與豆乳布丁，散發淡淡檜木清香。',
+        category: '甜點下午茶',
+        price_range: '$$',
+        opening_hours: '10:00 - 18:00（測試資料）',
+        features: ['日式庭院', '豆乳布丁', '手沖精品', '木藝選物'],
+        image_url: CAFE_IMAGES.list[8],
+        latitude: 24.8832,
+        longitude: 121.2874,
+        created_at: '2026-01-24T10:15:00Z'
+      },
+      {
+        id: 'cafe-10',
+        name: '勤美綠園道森呼吸咖啡【示範測試資料】',
+        city: '台中市',
+        district: '西區',
+        address: '台中市西區中興街122巷16號（示範地址）',
+        description: '被鹿角蕨與龜背芋包圍的植物系玻璃屋咖啡廳，自然光線極佳，招牌為小山園抹茶生乳捲與淺焙柑橘調手沖。',
+        category: '甜點下午茶',
+        price_range: '$$',
+        opening_hours: '10:30 - 19:30（測試資料）',
+        features: ['植栽空間', '生乳捲', '自然採光', '免費Wi-Fi'],
+        image_url: CAFE_IMAGES.list[9],
+        latitude: 24.1489,
+        longitude: 120.6632,
+        created_at: '2026-01-26T11:00:00Z'
+      },
+      {
+        id: 'cafe-11',
+        name: '審計新村轉角烘豆室【示範測試資料】',
+        city: '台中市',
+        district: '西區',
+        address: '台中市西區民生路368巷4弄2號（示範地址）',
+        description: '專注於台灣阿里山與世界各地莊園級生豆烘焙，吧台設有聞香瓶供客人挑選喜愛的風味調性，提供外帶與立飲吧台。',
+        category: '手沖精品',
+        price_range: '$',
+        opening_hours: '09:30 - 18:30（測試資料）',
+        features: ['自家烘焙', '台灣莊園豆', '外帶優惠', '專業手沖'],
+        image_url: CAFE_IMAGES.list[10],
+        latitude: 24.1446,
+        longitude: 120.6625,
+        created_at: '2026-01-28T09:30:00Z'
+      },
+      {
+        id: 'cafe-12',
+        name: '東海藝術街靜謐工作室【示範測試資料】',
+        city: '台中市',
+        district: '龍井區',
+        address: '台中市龍井區藝術街61巷8號（示範地址）',
+        description: '為遠距工作者與研究生設計的安靜空間，每張桌面皆配備獨立閱讀燈與多組插座，提供無限續杯美式咖啡方案。',
+        category: '不限時工作',
+        price_range: '$',
+        opening_hours: '09:00 - 22:00（測試資料）',
+        features: ['不限時', '每桌插座', '安靜工作', '高CP值'],
+        image_url: CAFE_IMAGES.list[11],
+        latitude: 24.1852,
+        longitude: 120.5924,
+        created_at: '2026-01-30T10:00:00Z'
+      },
+      {
+        id: 'cafe-13',
+        name: '神農街老藥櫃喫茶店【示範測試資料】',
+        city: '台南市',
+        district: '中西區',
+        address: '台南市中西區神農街88號（示範地址）',
+        description: '百年街屋保留完整天井與中藥櫃吧台，將台南冬瓜糖與義式濃縮結合出「府城冬瓜美式」，搭配現烤焦糖布蕾。',
+        category: '老宅文青',
+        price_range: '$$',
+        opening_hours: '11:00 - 21:00（測試資料）',
+        features: ['百年老宅', '在地特調', '焦糖布蕾', '天井採光'],
+        image_url: CAFE_IMAGES.list[0],
+        latitude: 22.9975,
+        longitude: 120.1965,
+        created_at: '2026-02-01T11:30:00Z'
+      },
+      {
+        id: 'cafe-14',
+        name: '蝸牛巷午後微風珈琲【示範測試資料】',
+        city: '台南市',
+        district: '中西區',
+        address: '台南市中西區永福路二段97巷15號（示範地址）',
+        description: '隱藏在靜謐紅磚小巷裡的迷你咖啡屋，僅有十個座位，店主親自沖煮每一杯咖啡，手作檸檬塔酸甜清爽。',
+        category: '甜點下午茶',
+        price_range: '$',
+        opening_hours: '12:30 - 18:30（週三四公休・測試資料）',
+        features: ['手作檸檬塔', '巷弄秘境', '手沖單品', '慢活氛圍'],
+        image_url: CAFE_IMAGES.list[2],
+        latitude: 22.9928,
+        longitude: 120.2014,
+        created_at: '2026-02-03T13:00:00Z'
+      },
+      {
+        id: 'cafe-15',
+        name: '漁光島松林海風咖啡【示範測試資料】',
+        city: '台南市',
+        district: '安平區',
+        address: '台南市安平區漁光路118號（示範地址）',
+        description: '穿過木麻黃森林步道即可抵達的純白木屋，坐在半露天露台聽著海浪聲品嚐冰滴咖啡與海鹽可頌。',
+        category: '景觀海景',
+        price_range: '$$',
+        opening_hours: '10:30 - 18:30（測試資料）',
+        features: ['森林海景', '冰滴咖啡', '寵物友善', '海鹽可頌'],
+        image_url: CAFE_IMAGES.list[4],
+        latitude: 22.9821,
+        longitude: 120.1568,
+        created_at: '2026-02-05T10:45:00Z'
+      },
+      {
+        id: 'cafe-16',
+        name: '鹽埕埔老銀行金庫咖啡【示範測試資料】',
+        city: '高雄市',
+        district: '鹽埕區',
+        address: '高雄市鹽埕區大勇路64號（示範地址）',
+        description: '挑高六米的昭和時期舊銀行建築，保留厚重金庫鐵門與大理石櫃台，現烘單品手沖與自製可麗露深受好評。',
+        category: '老宅文青',
+        price_range: '$$',
+        opening_hours: '10:00 - 19:00（測試資料）',
+        features: ['歷史建築', '自家烘焙', '可麗露', '寬敞挑高'],
+        image_url: CAFE_IMAGES.list[1],
+        latitude: 22.6242,
+        longitude: 120.2835,
+        created_at: '2026-02-07T09:50:00Z'
+      },
+      {
+        id: 'cafe-17',
+        name: '西子灣防波堤日落咖啡【示範測試資料】',
+        city: '高雄市',
+        district: '鼓山區',
+        address: '高雄市鼓山區蓮海路51號（示範地址）',
+        description: '緊鄰高雄港第一港口防波堤，可近距離觀看大船入港與海天一色的黃昏美景，推薦鳳梨冰美式與手工義式冰淇淋。',
+        category: '景觀海景',
+        price_range: '$$',
+        opening_hours: '11:30 - 21:00（測試資料）',
+        features: ['港灣海景', '日落第一排', '水果特調', '戶外吹風'],
+        image_url: CAFE_IMAGES.list[5],
+        latitude: 22.6258,
+        longitude: 120.2644,
+        created_at: '2026-02-09T11:30:00Z'
+      },
+      {
+        id: 'cafe-18',
+        name: '美術館綠蔭純白選物咖啡【示範測試資料】',
+        city: '高雄市',
+        district: '鼓山區',
+        address: '高雄市鼓山區美術東四路432號（示範地址）',
+        description: '結合北歐與日系極簡美學的兩層樓咖啡空間，二樓設有大型長桌與充足插座，適合假日攜帶筆電從容工作。',
+        category: '不限時工作',
+        price_range: '$$',
+        opening_hours: '09:30 - 20:00（測試資料）',
+        features: ['不限時', '插座充足', '北歐極簡', '早午餐'],
+        image_url: CAFE_IMAGES.list[6],
+        latitude: 22.6565,
+        longitude: 120.2892,
+        created_at: '2026-02-11T09:30:00Z'
+      },
+      {
+        id: 'cafe-19',
+        name: '文化中心深夜黑膠咖啡館【示範測試資料】',
+        city: '高雄市',
+        district: '苓雅區',
+        address: '高雄市苓雅區林泉街38巷9號（示範地址）',
+        description: '夜晚時分播放溫潤爵士黑膠唱片，提供手沖曼特寧、威士忌酒香提拉米蘇與無酒精草本氣泡飲。',
+        category: '深夜咖啡',
+        price_range: '$$',
+        opening_hours: '15:00 - 00:30（測試資料）',
+        features: ['營業至深夜', '黑膠音樂', '酒香甜點', '免費Wi-Fi'],
+        image_url: CAFE_IMAGES.list[3],
+        latitude: 22.6275,
+        longitude: 120.3186,
+        created_at: '2026-02-13T15:00:00Z'
+      },
+      {
+        id: 'cafe-20',
+        name: '屏東勝利星村眷村老樹咖啡【示範測試資料】',
+        city: '屏東縣',
+        district: '屏東市',
+        address: '屏東縣屏東市青島街96號（示範地址）',
+        description: '日式將軍官舍庭院裡的老芒果樹下，品嚐屏東霧台在地種植的高海拔水洗咖啡，感受南國悠閒慢活節奏。',
+        category: '手沖精品',
+        price_range: '$',
+        opening_hours: '10:00 - 18:30（測試資料）',
+        features: ['屏東在地豆', '日式庭院', '樹蔭戶外座', '手沖單品'],
+        image_url: CAFE_IMAGES.list[8],
+        latitude: 22.6772,
+        longitude: 120.4878,
+        created_at: '2026-02-15T10:15:00Z'
+      },
+      {
+        id: 'cafe-21',
+        name: '恆春古城白牆南風珈琲【示範測試資料】',
+        city: '屏東縣',
+        district: '恆春鎮',
+        address: '屏東縣恆春鎮中山路112號（示範地址）',
+        description: '位於恆春老街南門旁的清新白牆咖啡屋，使用屏東九如檸檬製作的西西里氣泡咖啡沁涼消暑，搭配手工肉桂捲。',
+        category: '甜點下午茶',
+        price_range: '$',
+        opening_hours: '10:30 - 18:00（測試資料）',
+        features: ['西西里咖啡', '肉桂捲', '南國陽光', '寵物友善'],
+        image_url: CAFE_IMAGES.list[9],
+        latitude: 22.0038,
+        longitude: 120.7445,
+        created_at: '2026-02-17T11:00:00Z'
+      },
+      {
+        id: 'cafe-22',
+        name: '墾丁船帆石看海露台咖啡【示範測試資料】',
+        city: '屏東縣',
+        district: '恆春鎮',
+        address: '屏東縣恆春鎮船帆路680號（示範地址）',
+        description: '正對巴士海峽湛藍海岸的二樓木造露台，海風徐徐吹拂，提供精品冷萃、手工貝果與無敵太平洋海景。',
+        category: '景觀海景',
+        price_range: '$$',
+        opening_hours: '09:30 - 18:00（測試資料）',
+        features: ['無敵海景', '精品冷萃', '手作貝果', '度假氛圍'],
+        image_url: CAFE_IMAGES.list[10],
+        latitude: 21.9332,
+        longitude: 120.8245,
+        created_at: '2026-02-19T09:40:00Z'
+      }
+    ];
+
+    // 初始示範探店心得資料
+    const INITIAL_DEMO_REVIEWS = [
+      {
+        id: 'rev-01',
+        user_id: 'demo-user-1',
+        username: '青田散步的小林',
+        cafe_id: 'cafe-01',
+        rating: 5,
+        content: '午後三點的陽光穿過老樹葉片灑在木桌上真的太美了！衣索比亞日曬手沖帶有淡雅的花香與莓果酸質，搭配焦糖微苦的昭和布丁剛剛好，是一間會想一再回訪的安靜角落。',
+        image_url: CAFE_IMAGES.list[0],
+        created_at: '2026-02-20T14:30:00Z'
+      },
+      {
+        id: 'rev-02',
+        user_id: 'demo-user-2',
+        username: '鹽埕咖啡筆記',
+        cafe_id: 'cafe-16',
+        rating: 5,
+        content: '舊銀行挑高的空間感完全沒有壓迫感，金庫大門保留得非常完整。點了一杯中焙哥倫比亞手沖與外酥內軟的可麗露，在這裡整理一下午的筆記非常愜意。',
+        image_url: CAFE_IMAGES.list[1],
+        created_at: '2026-02-22T16:15:00Z'
+      },
+      {
+        id: 'rev-03',
+        user_id: 'demo-user-3',
+        username: '台中甜點控 Miki',
+        cafe_id: 'cafe-10',
+        rating: 4,
+        content: '滿滿的綠色植栽讓人一走進來心情就放鬆下來。小山園抹茶生乳捲的茶韻很濃厚、鮮奶油清爽不膩口，假日建議早一點來才不用候位喔！',
+        image_url: CAFE_IMAGES.list[9],
+        created_at: '2026-02-25T15:10:00Z'
+      },
+      {
+        id: 'rev-04',
+        user_id: 'demo-user-1',
+        username: '青田散步的小林',
+        cafe_id: 'cafe-13',
+        rating: 5,
+        content: '神農街老屋的天井採光好迷人！第一次喝到府城冬瓜美式，冬瓜的自然甘甜完美中和了濃縮的厚實感，非常推薦來台南散步時順道歇腳。',
+        image_url: CAFE_IMAGES.list[2],
+        created_at: '2026-03-01T13:45:00Z'
+      }
+    ];
+
+    // 全域應用程式狀態
+    const state = {
+      currentPage: 'home', // 'home' | 'explore' | 'detail' | 'map' | 'reviews' | 'account'
+      selectedCafeId: null,
+      user: null, // { id, email, username }
+      cafes: [],
+      reviews: [],
+      favorites: [], // array of cafe_id for current user
+      filters: {
+        keyword: '',
+        city: '全部縣市',
+        category: '全部類型',
+        price: '全部價格',
+        sort: 'rating_desc'
+      },
+      mapState: {
+        city: '全部縣市',
+        userLocation: null, // { lat, lng, label }
+        instance: null,
+        markers: []
+      },
+      supabase: {
+        client: null,
+        url: '',
+        anonKey: '',
+        connected: false
+      }
+    };
+
+    // ==================== 初始化與資料載入 ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadLocalStorageData();
+      await initSupabaseFromStorage();
+      renderHeaderAuth();
+      navigateTo('home');
+      lucide.createIcons();
+    });
+
+    function loadLocalStorageData() {
+      // 載入咖啡廳資料
+      const savedCafes = localStorage.getItem('cafediary_cafes');
+      if (savedCafes) {
+        state.cafes = JSON.parse(savedCafes);
+      } else {
+        state.cafes = [...INITIAL_DEMO_CAFES];
+        localStorage.setItem('cafediary_cafes', JSON.stringify(state.cafes));
+      }
+
+      // 載入探店文章資料
+      const savedReviews = localStorage.getItem('cafediary_reviews');
+      if (savedReviews) {
+        state.reviews = JSON.parse(savedReviews);
+      } else {
+        state.reviews = [...INITIAL_DEMO_REVIEWS];
+        localStorage.setItem('cafediary_reviews', JSON.stringify(state.reviews));
+      }
+
+      // 載入登入會員狀態
+      const savedUser = localStorage.getItem('cafediary_user');
+      if (savedUser) {
+        state.user = JSON.parse(savedUser);
+        loadUserFavorites(state.user.id);
+      }
+    }
+
+    function loadUserFavorites(userId) {
+      if (!userId) {
+        state.favorites = [];
+        return;
+      }
+      const allFavs = JSON.parse(localStorage.getItem('cafediary_favorites') || '{}');
+      state.favorites = allFavs[userId] || [];
+    }
+
+    function saveUserFavorites() {
+      if (!state.user) return;
+      const allFavs = JSON.parse(localStorage.getItem('cafediary_favorites') || '{}');
+      allFavs[state.user.id] = state.favorites;
+      localStorage.setItem('cafediary_favorites', JSON.stringify(allFavs));
+    }
+
+    function saveReviewsToStorage() {
+      localStorage.setItem('cafediary_reviews', JSON.stringify(state.reviews));
+    }
+
+    // ==================== Supabase 連線與雙模式同步 ====================
+    async function initSupabaseFromStorage() {
+      const sbUrl = localStorage.getItem('cafediary_sb_url') || '';
+      const sbKey = localStorage.getItem('cafediary_sb_key') || '';
+      document.getElementById('sb-url-input').value = sbUrl;
+      document.getElementById('sb-key-input').value = sbKey;
+
+      if (sbUrl && sbKey && window.supabase) {
+        try {
+          const client = window.supabase.createClient(sbUrl, sbKey);
+          state.supabase = { client, url: sbUrl, anonKey: sbKey, connected: true };
+          updateDbStatusIndicator(true);
+          await syncFromSupabase();
+        } catch (err) {
+          console.error('Supabase 初始化失敗:', err);
+          updateDbStatusIndicator(false);
+        }
+      } else {
+        updateDbStatusIndicator(false);
+      }
+    }
+
+    async function syncFromSupabase() {
+      if (!state.supabase.connected || !state.supabase.client) return;
+      const sb = state.supabase.client;
+      try {
+        // 檢查 Auth Session
+        const { data: { session } } = await sb.auth.getSession();
+        if (session?.user) {
+          const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+          state.user = {
+            id: session.user.id,
+            email: session.user.email,
+            username: profile?.username || session.user.email.split('@')[0]
+          };
+          const { data: favRows } = await sb.from('favorites').select('cafe_id').eq('user_id', session.user.id);
+          if (favRows) state.favorites = favRows.map(r => r.cafe_id);
+        }
+
+        // 讀取雲端 Cafes (若雲端尚無資料則保留內建 22 筆示範資料)
+        const { data: cloudCafes } = await sb.from('cafes').select('*').order('created_at', { ascending: false });
+        if (cloudCafes && cloudCafes.length > 0) {
+          state.cafes = cloudCafes.map(c => ({
+            ...c,
+            features: c.features || ['手沖單品', '質感空間']
+          }));
+        }
+
+        // 讀取雲端 Reviews
+        const { data: cloudReviews } = await sb.from('reviews').select('*, profiles(username)').order('created_at', { ascending: false });
+        if (cloudReviews && cloudReviews.length > 0) {
+          state.reviews = cloudReviews.map(r => ({
+            ...r,
+            username: r.profiles?.username || '咖啡旅人'
+          }));
+        }
+        renderHeaderAuth();
+        renderCurrentPage();
+      } catch (e) {
+        console.warn('Supabase 資料同步部分略過，使用本地資料輔助:', e);
+      }
+    }
+
+    function updateDbStatusIndicator(isCloud) {
+      const dot = document.getElementById('db-status-dot');
+      const label = document.getElementById('db-status-label');
+      if (!dot || !label) return;
+      if (isCloud) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600 animate-pulse';
+        label.textContent = 'Supabase 雲端已連線';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-sage';
+        label.textContent = '本機示範庫';
+      }
+    }
+
+    function openSupabaseModal() {
+      document.getElementById('supabase-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeSupabaseModal() {
+      document.getElementById('supabase-modal').classList.add('hidden');
+    }
+
+    async function saveSupabaseConfig() {
+      const url = document.getElementById('sb-url-input').value.trim();
+      const key = document.getElementById('sb-key-input').value.trim();
+      if (!url || !key) {
+        showToast('請完整填寫 SUPABASE_URL 與 ANON_KEY', 'error');
+        return;
+      }
+      localStorage.setItem('cafediary_sb_url', url);
+      localStorage.setItem('cafediary_sb_key', key);
+      await initSupabaseFromStorage();
+      closeSupabaseModal();
+      showToast('已成功設定 Supabase 連線！', 'success');
+    }
+
+    function resetSupabaseConfig() {
+      localStorage.removeItem('cafediary_sb_url');
+      localStorage.removeItem('cafediary_sb_key');
+      state.supabase = { client: null, url: '', anonKey: '', connected: false };
+      document.getElementById('sb-url-input').value = '';
+      document.getElementById('sb-key-input').value = '';
+      updateDbStatusIndicator(false);
+      loadLocalStorageData();
+      renderHeaderAuth();
+      renderCurrentPage();
+      closeSupabaseModal();
+      showToast('已切換回本機示範資料庫模式', 'info');
+    }
+
+    function copySqlSchema() {
+      const sql = document.getElementById('supabase-sql-code').innerText;
+      navigator.clipboard.writeText(sql).then(() => {
+        showToast('已複製 Supabase SQL 建置語法至剪貼簿！', 'success');
+      });
+    }
+
+    // ==================== 評分與統計輔助函式 ====================
+    function getCafeStats(cafeId) {
+      const cafeReviews = state.reviews.filter(r => r.cafe_id === cafeId);
+      if (cafeReviews.length === 0) {
+        return { avg: '4.6', count: 0, isDefault: true };
+      }
+      const sum = cafeReviews.reduce((acc, r) => acc + Number(r.rating), 0);
+      return {
+        avg: (sum / cafeReviews.length).toFixed(1),
+        count: cafeReviews.length,
+        isDefault: false
+      };
+    }
+
+    function renderStars(rating, sizeClass = 'w-3.5 h-3.5') {
+      const full = Math.round(Number(rating));
+      let html = '<div class="inline-flex items-center gap-0.5 text-amber-600">';
+      for (let i = 1; i <= 5; i++) {
+        if (i <= full) {
+          html += `<svg class="${sizeClass} fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+        } else {
+          html += `<svg class="${sizeClass} text-latte fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+        }
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function formatDate(isoStr) {
+      if (!isoStr) return '2026-03-01';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // ==================== 導覽與頁面路由 ====================
+    function navigateTo(page, param = null) {
+      state.currentPage = page;
+      if (page === 'detail' && param) {
+        state.selectedCafeId = param;
+      }
+
+      // 更新導覽列高亮狀態
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const target = btn.getAttribute('data-nav');
+        if (target === page || (page === 'detail' && target === 'explore')) {
+          btn.classList.add('bg-apricot/45', 'text-espresso', 'font-semibold');
+          btn.classList.remove('text-coffee/75');
+        } else {
+          btn.classList.remove('bg-apricot/45', 'text-espresso', 'font-semibold');
+          btn.classList.add('text-coffee/75');
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderCurrentPage();
+    }
+
+    function toggleMobileMenu() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    function renderCurrentPage() {
+      const main = document.getElementById('app-main');
+      switch (state.currentPage) {
+        case 'home':
+          main.innerHTML = renderHomePage();
+          break;
+        case 'explore':
+          main.innerHTML = renderExplorePage();
+          break;
+        case 'detail':
+          main.innerHTML = renderDetailPage(state.selectedCafeId);
+          setTimeout(() => initDetailMiniMap(state.selectedCafeId), 60);
+          break;
+        case 'map':
+          main.innerHTML = renderMapPage();
+          setTimeout(() => initMainExploreMap(), 60);
+          break;
+        case 'reviews':
+          main.innerHTML = renderReviewsPage();
+          break;
+        case 'account':
+          main.innerHTML = renderAccountPage();
+          break;
+      }
+      lucide.createIcons();
+    }
+
+    // ==================== 咖啡廳卡片共用元件 ====================
+    function renderCafeCard(cafe, distanceKm = null) {
+      const stats = getCafeStats(cafe.id);
+      const isFav = state.favorites.includes(cafe.id);
+
+      return `
+        <article class="magazine-card bg-white rounded-2xl border border-latte/80 overflow-hidden shadow-soft flex flex-col group">
+          <!-- 圖片區 -->
+          <div class="relative aspect-[16/10] overflow-hidden bg-offwhite cursor-pointer" onclick="navigateTo('detail', '${cafe.id}')">
+            <img
+              src="${cafe.image_url}"
+              onerror="this.onerror=null; this.src='${CAFE_IMAGES.fallback}';"
+              alt="${cafe.name}"
+              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+              loading="lazy"
+            />
+            <!-- 分類標籤 -->
+            <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-cream/90 backdrop-blur-xs text-coffee text-xs font-medium border border-latte/60">
+              ${cafe.category}
+            </span>
+
+            <!-- 收藏按鈕 -->
+            <button
+              type="button"
+              onclick="event.stopPropagation(); toggleFavorite('${cafe.id}')"
+              aria-label="收藏咖啡廳"
+              class="absolute top-3 right-3 w-9 h-9 rounded-full bg-cream/90 backdrop-blur-xs border border-latte/60 flex items-center justify-center transition-all hover:scale-105 ${isFav ? 'text-amber-700 bg-apricot/80' : 'text-coffee/70 hover:text-coffee'}"
+            >
+              <svg class="w-4 h-4 ${isFav ? 'fill-current' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+              </svg>
+            </button>
+
+            ${distanceKm !== null ? `
+              <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-espresso/80 text-cream text-[11px] font-medium">
+                距離約 ${distanceKm.toFixed(1)} km
+              </span>
+            ` : ''}
+          </div>
+
+          <!-- 內容區 -->
+          <div class="p-5 flex-1 flex flex-col cursor-pointer" onclick="navigateTo('detail', '${cafe.id}')">
+            <div class="flex items-center justify-between text-xs text-milktea mb-1.5">
+              <span class="inline-flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-sage"></i>
+                ${cafe.city}・${cafe.district}
+              </span>
+              <span class="font-medium text-coffee/80">${cafe.price_range}</span>
+            </div>
+
+            <h3 class="font-serif text-base sm:text-lg font-semibold text-espresso group-hover:text-coffee transition-colors line-clamp-1 mb-2">
+              ${cafe.name}
+            </h3>
+
+            <p class="text-xs text-coffee/75 line-clamp-2 leading-relaxed mb-4 flex-1">
+              ${cafe.description}
+            </p>
+
+            <div class="pt-3 border-t border-latte/60 flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                ${renderStars(stats.avg, 'w-3.5 h-3.5')}
+                <span class="text-xs font-semibold text-espresso">${stats.avg}</span>
+                <span class="text-[11px] text-milktea">(${stats.count}則心得)</span>
+              </div>
+              <span class="text-xs font-medium text-milktea group-hover:text-coffee inline-flex items-center gap-1 transition-colors">
+                閱讀手札 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </span>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // ==================== 1. 首頁 HOME ====================
+    function renderHomePage() {
+      const cities = [
+        { name: '台北市', en: 'Taipei', count: state.cafes.filter(c => c.city === '台北市').length, desc: '巷弄老宅與靜謐手沖' },
+        { name: '新北市', en: 'New Taipei', count: state.cafes.filter(c => c.city === '新北市').length, desc: '山海日落與河畔焙煎' },
+        { name: '桃園市', en: 'Taoyuan', count: state.cafes.filter(c => c.city === '桃園市').length, desc: '木藝町家與紅磚書屋' },
+        { name: '台中市', en: 'Taichung', count: state.cafes.filter(c => c.city === '台中市').length, desc: '綠園道植栽與質感烘豆' },
+        { name: '台南市', en: 'Tainan', count: state.cafes.filter(c => c.city === '台南市').length, desc: '百年天井與府城慢時光' },
+        { name: '高雄市', en: 'Kaohsiung', count: state.cafes.filter(c => c.city === '高雄市').length, desc: '港灣海風與歷史建築' },
+        { name: '屏東縣', en: 'Pingtung', count: state.cafes.filter(c => c.city === '屏東縣').length, desc: '南國陽光與看海露台' }
+      ];
+
+      const featuredCafes = state.cafes.slice(0, 6);
+      const latestReviews = [...state.reviews].slice(0, 3);
+
+      return `
+        <div class="animate-fade-in">
+          <!-- Hero 主視覺區塊 -->
+          <section class="relative overflow-hidden bg-offwhite border-b border-latte">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-24">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <!-- 左側雜誌文案與搜尋欄 -->
+                <div class="lg:col-span-6 space-y-6">
+                  <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cream border border-latte text-xs text-coffee">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sage"></span>
+                    <span>Taiwan Cafe Journal・咖啡生活誌</span>
+                  </div>
+
+                  <h1 class="font-serif text-3xl sm:text-5xl lg:text-[52px] font-semibold text-espresso leading-[1.2] tracking-tight">
+                    尋找屬於你的<br/>
+                    <span class="text-coffee">咖啡角落</span>
+                  </h1>
+
+                  <p class="text-sm sm:text-base text-coffee/80 leading-relaxed max-w-lg">
+                    從台北青田街的老樹窗邊，到屏東船帆石的湛藍海岸。收錄全台質感咖啡空間，記錄每一杯手沖的溫度與午後故事。
+                  </p>
+
+                  <!-- 互動式快速搜尋框 -->
+                  <form onsubmit="handleHomeSearch(event)" class="bg-cream p-2.5 rounded-2xl border border-latte shadow-soft flex flex-col sm:flex-row gap-2 max-w-xl">
+                    <div class="flex-1 flex items-center gap-2 px-3 py-2">
+                      <i data-lucide="search" class="w-4 h-4 text-milktea shrink-0"></i>
+                      <input
+                        type="text"
+                        id="home-search-input"
+                        placeholder="搜尋店名、區域或關鍵字（如：布丁、老宅）"
+                        class="w-full bg-transparent text-sm text-espresso placeholder:text-milktea/80 focus:outline-none"
+                      />
+                    </div>
+                    <select id="home-city-select" class="px-3.5 py-2.5 rounded-xl bg-offwhite border border-latte/70 text-sm text-coffee focus:outline-none">
+                      <option value="全部縣市">全台縣市</option>
+                      <option value="台北市">台北市</option>
+                      <option value="新北市">新北市</option>
+                      <option value="桃園市">桃園市</option>
+                      <option value="台中市">台中市</option>
+                      <option value="台南市">台南市</option>
+                      <option value="高雄市">高雄市</option>
+                      <option value="屏東縣">屏東縣</option>
+                    </select>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-coffee text-cream text-sm font-medium hover:bg-espresso transition-colors shrink-0">
+                      開始探索
+                    </button>
+                  </form>
+
+                  <!-- 植物線條裝飾與數據 -->
+                  <div class="pt-2 flex items-center gap-6 text-xs text-milktea">
+                    <div class="flex items-center gap-2">
+                      <span class="font-serif text-lg font-semibold text-coffee">${state.cafes.length}</span>
+                      <span>間精選空間</span>
+                    </div>
+                    <span class="text-latte">|</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-serif text-lg font-semibold text-coffee">7</span>
+                      <span>座城市地圖</span>
+                    </div>
+                    <span class="text-latte">|</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-serif text-lg font-semibold text-coffee">${state.reviews.length}</span>
+                      <span>篇真實探店</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 右側雜誌感主視覺照片 -->
+                <div class="lg:col-span-6 relative">
+                  <div class="relative rounded-[28px] overflow-hidden border border-latte shadow-hover aspect-[4/3]">
+                    <img
+                      src="${CAFE_IMAGES.hero}"
+                      onerror="this.onerror=null; this.src='${CAFE_IMAGES.fallback}';"
+                      alt="日系質感咖啡廳"
+                      class="w-full h-full object-cover"
+                    />
+                    <div class="absolute inset-0 bg-gradient-to-t from-espresso/30 via-transparent to-transparent"></div>
+                    <div class="absolute bottom-5 left-5 right-5 flex items-end justify-between text-cream">
+                      <div>
+                        <p class="font-handwriting text-2xl">Slow Down & Sip Coffee</p>
+                        <p class="text-xs opacity-90">在日常的留白處，遇見一杯好咖啡</p>
+                      </div>
+                      <button onclick="navigateTo('map')" class="px-4 py-2 rounded-full bg-cream/90 text-coffee text-xs font-medium hover:bg-cream transition-colors inline-flex items-center gap-1.5">
+                        <i data-lucide="map" class="w-3.5 h-3.5"></i> 地圖散步
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 熱門縣市推薦 -->
+          <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+            <div class="flex items-end justify-between mb-8">
+              <div>
+                <span class="font-handwriting text-2xl text-milktea block">Explore by City</span>
+                <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso">熱門縣市咖啡地圖</h2>
+              </div>
+              <button onclick="navigateTo('explore')" class="text-xs sm:text-sm text-coffee hover:text-espresso inline-flex items-center gap-1">
+                瀏覽全部 <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3.5">
+              ${cities.map(c => `
+                <button
+                  onclick="quickCityExplore('${c.name}')"
+                  class="magazine-card text-left p-4 rounded-2xl bg-white border border-latte/80 hover:border-milktea transition-all group"
+                >
+                  <span class="font-handwriting text-lg text-milktea block">${c.en}</span>
+                  <h3 class="font-serif text-base font-semibold text-espresso group-hover:text-coffee mt-0.5">${c.name}</h3>
+                  <p class="text-[11px] text-coffee/65 mt-1 line-clamp-1">${c.desc}</p>
+                  <div class="mt-3 pt-2 border-t border-latte/50 flex items-center justify-between text-[11px] text-sage font-medium">
+                    <span>${c.count} 間收錄</span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- 精選咖啡廳推薦 -->
+          <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex items-end justify-between mb-8">
+              <div>
+                <span class="font-handwriting text-2xl text-milktea block">Curated Selection</span>
+                <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso">編輯部精選咖啡廳</h2>
+              </div>
+              <button onclick="navigateTo('explore')" class="px-4 py-2 rounded-full border border-latte bg-white text-xs sm:text-sm text-coffee hover:bg-offwhite transition-colors">
+                探索更多店家
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              ${featuredCafes.map(cafe => renderCafeCard(cafe)).join('')}
+            </div>
+          </section>
+
+          <!-- 最新探店分享 -->
+          <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+            <div class="bg-offwhite rounded-[32px] border border-latte p-6 sm:p-10">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+                <div>
+                  <span class="font-handwriting text-2xl text-milktea block">Community Notes</span>
+                  <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso">最新會員探店隨筆</h2>
+                </div>
+                <div class="flex items-center gap-3">
+                  <button onclick="openReviewModal()" class="px-4 py-2 rounded-full bg-coffee text-cream text-xs sm:text-sm font-medium hover:bg-espresso transition-colors inline-flex items-center gap-1.5">
+                    <i data-lucide="pen-line" class="w-4 h-4"></i> 寫下你的心得
+                  </button>
+                  <button onclick="navigateTo('reviews')" class="text-xs sm:text-sm text-coffee hover:underline">查看全部</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                ${latestReviews.map(rev => {
+                  const cafe = state.cafes.find(c => c.id === rev.cafe_id);
+                  return `
+                    <div class="bg-cream rounded-2xl border border-latte/80 p-5 flex flex-col justify-between shadow-soft">
+                      <div>
+                        <div class="flex items-center justify-between mb-3">
+                          <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-full bg-apricot/60 text-coffee font-serif font-semibold text-xs flex items-center justify-center">
+                              ${(rev.username || '旅')[0]}
+                            </div>
+                            <div>
+                              <p class="text-xs font-semibold text-espresso">${rev.username}</p>
+                              <p class="text-[11px] text-milktea">${formatDate(rev.created_at)}</p>
+                            </div>
+                          </div>
+                          ${renderStars(rev.rating, 'w-3.5 h-3.5')}
+                        </div>
+
+                        ${rev.image_url ? `
+                          <div class="rounded-xl overflow-hidden h-36 mb-3 border border-latte/50">
+                            <img src="${rev.image_url}" onerror="this.style.display='none'" alt="探店照片" class="w-full h-full object-cover" />
+                          </div>
+                        ` : ''}
+
+                        <p class="text-xs sm:text-sm text-coffee/85 leading-relaxed line-clamp-3 mb-4">
+                          「${rev.content}」
+                        </p>
+                      </div>
+
+                      ${cafe ? `
+                        <button onclick="navigateTo('detail', '${cafe.id}')" class="pt-3 border-t border-latte/70 flex items-center justify-between text-left group w-full">
+                          <span class="text-xs font-medium text-coffee group-hover:text-espresso line-clamp-1">📍 ${cafe.name}</span>
+                          <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-milktea shrink-0"></i>
+                        </button>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function handleHomeSearch(e) {
+      e.preventDefault();
+      const kw = document.getElementById('home-search-input').value.trim();
+      const city = document.getElementById('home-city-select').value;
+      state.filters.keyword = kw;
+      state.filters.city = city;
+      navigateTo('explore');
+    }
+
+    function quickCityExplore(cityName) {
+      state.filters.city = cityName;
+      state.filters.keyword = '';
+      navigateTo('explore');
+    }
+
+    // ==================== 2. 探索咖啡廳 EXPLORE ====================
+    function renderExplorePage() {
+      const cities = ['全部縣市', '台北市', '新北市', '桃園市', '台中市', '台南市', '高雄市', '屏東縣'];
+      const categories = ['全部類型', '手沖精品', '老宅文青', '甜點下午茶', '不限時工作', '景觀海景', '深夜咖啡'];
+      const prices = ['全部價格', '$', '$$', '$$$'];
+
+      // 執行篩選與搜尋邏輯
+      let filtered = state.cafes.filter(cafe => {
+        const kw = state.filters.keyword.toLowerCase();
+        const matchKw = !kw ||
+          cafe.name.toLowerCase().includes(kw) ||
+          cafe.district.toLowerCase().includes(kw) ||
+          cafe.description.toLowerCase().includes(kw) ||
+          (cafe.features && cafe.features.some(f => f.toLowerCase().includes(kw)));
+
+        const matchCity = state.filters.city === '全部縣市' || cafe.city === state.filters.city;
+        const matchCat = state.filters.category === '全部類型' || cafe.category === state.filters.category;
+        const matchPrice = state.filters.price === '全部價格' || cafe.price_range === state.filters.price;
+
+        return matchKw && matchCity && matchCat && matchPrice;
+      });
+
+      // 排序邏輯
+      filtered.sort((a, b) => {
+        const statA = getCafeStats(a.id);
+        const statB = getCafeStats(b.id);
+        if (state.filters.sort === 'rating_desc') {
+          return Number(statB.avg) - Number(statA.avg);
+        } else if (state.filters.sort === 'reviews_desc') {
+          return statB.count - statA.count;
+        } else {
+          return new Date(b.created_at) - new Date(a.created_at);
+        }
+      });
+
+      return `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
+          <!-- 頁面標頭 -->
+          <div class="mb-8">
+            <span class="font-handwriting text-2xl text-milktea block">Explore Cafes in Taiwan</span>
+            <h1 class="font-serif text-3xl font-semibold text-espresso">探索全台咖啡廳</h1>
+            <p class="text-sm text-coffee/75 mt-1">依照城市、空間氛圍與預算，篩選最適合今日心情的咖啡角落</p>
+          </div>
+
+          <!-- 搜尋與多維篩選面板 -->
+          <div class="bg-white rounded-3xl border border-latte p-5 sm:p-6 shadow-soft mb-8 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              <!-- 關鍵字搜尋 -->
+              <div class="md:col-span-5 relative">
+                <i data-lucide="search" class="w-4 h-4 text-milktea absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input
+                  type="text"
+                  value="${state.filters.keyword}"
+                  oninput="updateFilter('keyword', this.value)"
+                  placeholder="搜尋店名、地區、甜點或特色（如：插座、布丁）"
+                  class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-cream border border-latte text-sm focus:outline-none focus:border-milktea"
+                />
+              </div>
+
+              <!-- 縣市下拉 -->
+              <div class="md:col-span-2">
+                <select onchange="updateFilter('city', this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-latte text-sm text-coffee focus:outline-none">
+                  ${cities.map(c => `<option value="${c}" ${state.filters.city === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+
+              <!-- 價格區間 -->
+              <div class="md:col-span-2">
+                <select onchange="updateFilter('price', this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-latte text-sm text-coffee focus:outline-none">
+                  ${prices.map(p => `<option value="${p}" ${state.filters.price === p ? 'selected' : ''}>${p === '全部價格' ? '全部價格區間' : '預算 ' + p}</option>`).join('')}
+                </select>
+              </div>
+
+              <!-- 排序方式 -->
+              <div class="md:col-span-3">
+                <select onchange="updateFilter('sort', this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-latte text-sm text-coffee focus:outline-none">
+                  <option value="rating_desc" ${state.filters.sort === 'rating_desc' ? 'selected' : ''}>排序：平均評分最高</option>
+                  <option value="reviews_desc" ${state.filters.sort === 'reviews_desc' ? 'selected' : ''}>排序：探店心得最多</option>
+                  <option value="newest" ${state.filters.sort === 'newest' ? 'selected' : ''}>排序：最新收錄店家</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 類型膠囊標籤列 -->
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-latte/60">
+              <span class="text-xs text-milktea mr-1">空間類型：</span>
+              ${categories.map(cat => `
+                <button
+                  onclick="updateFilter('category', '${cat}')"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${state.filters.category === cat ? 'bg-coffee text-cream shadow-xs' : 'bg-offwhite text-coffee hover:bg-apricot/40'}"
+                >
+                  ${cat}
+                </button>
+              `).join('')}
+
+              ${(state.filters.keyword || state.filters.city !== '全部縣市' || state.filters.category !== '全部類型' || state.filters.price !== '全部價格') ? `
+                <button onclick="resetFilters()" class="ml-auto text-xs text-sage hover:text-coffee underline underline-offset-4">
+                  清除全部篩選條件
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- 搜尋結果統計 -->
+          <div class="flex items-center justify-between mb-6 text-xs sm:text-sm text-coffee/80">
+            <span>共找到 <strong class="text-espresso font-semibold">${filtered.length}</strong> 間符合條件的咖啡廳</span>
+            <button onclick="navigateTo('map')" class="inline-flex items-center gap-1.5 text-coffee hover:underline">
+              <i data-lucide="map-pin" class="w-4 h-4 text-sage"></i> 切換至地圖檢視
+            </button>
+          </div>
+
+          <!-- 結果網格或空狀態畫面 -->
+          ${filtered.length > 0 ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              ${filtered.map(cafe => renderCafeCard(cafe)).join('')}
+            </div>
+          ` : `
+            <div class="bg-white rounded-3xl border border-latte p-12 text-center max-w-lg mx-auto my-8">
+              <div class="w-14 h-14 rounded-full bg-offwhite mx-auto flex items-center justify-center text-milktea mb-4">
+                <i data-lucide="coffee" class="w-7 h-7"></i>
+              </div>
+              <h3 class="font-serif text-xl font-semibold text-espresso mb-2">找不到符合條件的咖啡廳</h3>
+              <p class="text-xs sm:text-sm text-milktea mb-6">試著放寬縣市、價格區間，或更換其他關鍵字搜尋看看吧。</p>
+              <button onclick="resetFilters()" class="px-6 py-2.5 rounded-full bg-coffee text-cream text-xs sm:text-sm font-medium hover:bg-espresso transition-colors">
+                重設所有篩選條件
+              </button>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function updateFilter(key, value) {
+      state.filters[key] = value;
+      renderCurrentPage();
+    }
+
+    function resetFilters() {
+      state.filters = {
+        keyword: '',
+        city: '全部縣市',
+        category: '全部類型',
+        price: '全部價格',
+        sort: 'rating_desc'
+      };
+      renderCurrentPage();
+    }
+
+    // ==================== 3. 咖啡廳詳細介紹 CAFE DETAIL ====================
+    function renderDetailPage(cafeId) {
+      const cafe = state.cafes.find(c => c.id === cafeId) || state.cafes[0];
+      if (!cafe) return '';
+
+      const stats = getCafeStats(cafe.id);
+      const isFav = state.favorites.includes(cafe.id);
+      const cafeReviews = state.reviews.filter(r => r.cafe_id === cafe.id);
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cafe.name.replace('【示範測試資料】', '') + ' ' + cafe.address.replace('（示範地址）', ''))}`;
+
+      return `
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 animate-fade-in">
+          <!-- 返回導覽 -->
+          <div class="mb-6 flex items-center justify-between">
+            <button onclick="navigateTo('explore')" class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-coffee hover:text-espresso transition-colors">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i> 返回探索列表
+            </button>
+            <span class="text-xs text-milktea">${cafe.city} / ${cafe.district}</span>
+          </div>
+
+          <!-- 主視覺大圖與核心標題卡 -->
+          <div class="bg-white rounded-[32px] border border-latte overflow-hidden shadow-soft mb-8">
+            <div class="relative aspect-[16/9] sm:aspect-[21/9] bg-offwhite">
+              <img
+                src="${cafe.image_url}"
+                onerror="this.onerror=null; this.src='${CAFE_IMAGES.fallback}';"
+                alt="${cafe.name}"
+                class="w-full h-full object-cover"
+              />
+              <span class="absolute top-4 left-4 px-4 py-1.5 rounded-full bg-cream/95 text-coffee text-xs font-medium border border-latte">
+                ${cafe.category}
+              </span>
+            </div>
+
+            <div class="p-6 sm:p-10">
+              <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-6 border-b border-latte/70">
+                <div>
+                  <h1 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso leading-snug">
+                    ${cafe.name}
+                  </h1>
+                  <div class="flex flex-wrap items-center gap-3 mt-3 text-xs sm:text-sm">
+                    <div class="inline-flex items-center gap-1.5 bg-offwhite px-3 py-1 rounded-full">
+                      ${renderStars(stats.avg, 'w-4 h-4')}
+                      <span class="font-semibold text-espresso">${stats.avg}</span>
+                      <span class="text-milktea">(${stats.count} 則會員心得)</span>
+                    </div>
+                    <span class="text-milktea">•</span>
+                    <span class="font-medium text-coffee">價格區間：${cafe.price_range}</span>
+                  </div>
+                </div>
+
+                <!-- 互動操作按鈕群 -->
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    onclick="toggleFavorite('${cafe.id}')"
+                    class="px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-all ${isFav ? 'bg-apricot/60 border-milktea text-espresso' : 'bg-cream border-latte text-coffee hover:bg-offwhite'}"
+                  >
+                    <svg class="w-4 h-4 ${isFav ? 'fill-current text-amber-800' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+                    </svg>
+                    <span>${isFav ? '已加入收藏' : '收藏店家'}</span>
+                  </button>
+
+                  <a
+                    href="${mapsUrl}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="px-4 py-2.5 rounded-xl bg-coffee text-cream text-xs sm:text-sm font-medium hover:bg-espresso transition-colors inline-flex items-center gap-2 shadow-xs"
+                  >
+                    <i data-lucide="navigation" class="w-4 h-4"></i>
+                    <span>Google Maps 導航</span>
+                  </a>
+                </div>
+              </div>
+
+              <!-- 詳細資訊與特色雙欄 -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
+                <div class="lg:col-span-7 space-y-6">
+                  <div>
+                    <h3 class="font-serif text-lg font-semibold text-espresso mb-2.5">空間手札與介紹</h3>
+                    <p class="text-sm text-coffee/85 leading-loose">
+                      ${cafe.description}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h4 class="font-serif text-sm font-semibold text-coffee mb-2.5">咖啡廳特色亮點</h4>
+                    <div class="flex flex-wrap gap-2">
+                      ${(cafe.features || []).map(feat => `
+                        <span class="px-3.5 py-1.5 rounded-full bg-sage/15 text-coffee text-xs font-medium border border-sage/30">
+                          # ${feat}
+                        </span>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 右側營業資訊與迷你地圖 -->
+                <div class="lg:col-span-5 bg-offwhite rounded-2xl p-5 border border-latte/70 space-y-4">
+                  <div class="flex items-start gap-3">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-sage shrink-0 mt-1"></i>
+                    <div>
+                      <span class="text-xs text-milktea block">店家地址</span>
+                      <span class="text-sm text-espresso font-medium">${cafe.address}</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3">
+                    <i data-lucide="clock" class="w-4 h-4 text-sage shrink-0 mt-1"></i>
+                    <div>
+                      <span class="text-xs text-milktea block">營業時間</span>
+                      <span class="text-sm text-espresso">${cafe.opening_hours}</span>
+                    </div>
+                  </div>
+
+                  <!-- 內嵌位置預覽小地圖 -->
+                  <div id="detail-mini-map" class="w-full h-40 rounded-xl border border-latte overflow-hidden"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 會員探店心得區塊 -->
+          <div class="bg-white rounded-[32px] border border-latte p-6 sm:p-10 shadow-soft">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-latte/70">
+              <div>
+                <h2 class="font-serif text-xl sm:text-2xl font-semibold text-espresso">會員探店心得 (${cafeReviews.length})</h2>
+                <p class="text-xs text-milktea mt-0.5">來自真實咖啡旅人的味蕾與空間紀錄</p>
+              </div>
+              <button onclick="openReviewModal('${cafe.id}')" class="px-5 py-2.5 rounded-full bg-coffee text-cream text-xs sm:text-sm font-medium hover:bg-espresso transition-colors inline-flex items-center gap-2 self-start">
+                <i data-lucide="pen-line" class="w-4 h-4"></i> 撰寫這間店的探店心得
+              </button>
+            </div>
+
+            ${cafeReviews.length > 0 ? `
+              <div class="space-y-5">
+                ${cafeReviews.map(rev => renderReviewItemCard(rev, false)).join('')}
+              </div>
+            ` : `
+              <div class="text-center py-10 bg-offwhite/60 rounded-2xl border border-dashed border-latte">
+                <p class="text-sm text-coffee/80 mb-3">目前還沒有關於這間咖啡廳的探店心得，成為第一位分享者吧！</p>
+                <button onclick="openReviewModal('${cafe.id}')" class="px-5 py-2 rounded-full bg-coffee text-cream text-xs font-medium hover:bg-espresso">
+                  立即撰寫第一篇心得
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function initDetailMiniMap(cafeId) {
+      const container = document.getElementById('detail-mini-map');
+      const cafe = state.cafes.find(c => c.id === cafeId);
+      if (!container || !cafe || !window.L) return;
+
+      const miniMap = L.map(container, { zoomControl: false, attributionControl: false }).setView([cafe.latitude, cafe.longitude], 15);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19
+      }).addTo(miniMap);
+
+      const coffeeIcon = L.divIcon({
+        className: 'custom-cafe-pin',
+        html: `<div style="background:#5C4738;color:#FAF8F5;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #FAF8F5;box-shadow:0 4px 10px rgba(0,0,0,0.2);">☕</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+      L.marker([cafe.latitude, cafe.longitude], { icon: coffeeIcon }).addTo(miniMap);
+    }
+
+    // ==================== 4. 地圖探索 MAP ====================
+    function renderMapPage() {
+      const cities = ['全部縣市', '台北市', '新北市', '桃園市', '台中市', '台南市', '高雄市', '屏東縣'];
+
+      let mapCafes = state.cafes.filter(c => state.mapState.city === '全部縣市' || c.city === state.mapState.city);
+
+      // 若已啟用「附近咖啡廳」定位，計算距離並依由近到遠排序
+      if (state.mapState.userLocation) {
+        mapCafes = mapCafes.map(c => ({
+          ...c,
+          distanceKm: calcHaversineKm(
+            state.mapState.userLocation.lat,
+            state.mapState.userLocation.lng,
+            c.latitude,
+            c.longitude
+          )
+        })).sort((a, b) => a.distanceKm - b.distanceKm);
+      }
+
+      return `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+            <div>
+              <span class="font-handwriting text-2xl text-milktea block">Cafe Map Explorer</span>
+              <h1 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso">全台咖啡廳地圖探索</h1>
+              <p class="text-xs sm:text-sm text-coffee/75 mt-1">點擊地圖上的咖啡圖標檢視店家資訊，或開啟定位尋找離你最近的咖啡角落</p>
+            </div>
+
+            <!-- 篩選與附近定位控制列 -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select onchange="handleMapCityChange(this.value)" class="px-3.5 py-2 rounded-xl bg-white border border-latte text-xs sm:text-sm text-coffee focus:outline-none">
+                ${cities.map(c => `<option value="${c}" ${state.mapState.city === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+
+              <button onclick="findNearbyCafes()" class="px-4 py-2 rounded-xl bg-sage text-cream text-xs sm:text-sm font-medium hover:opacity-90 transition-opacity inline-flex items-center gap-1.5 shadow-xs">
+                <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+                <span>查看附近咖啡廳</span>
+              </button>
+
+              <button onclick="simulateUserLocation(25.0330, 121.5354, '台北大安森林公園')" class="px-3 py-2 rounded-xl bg-offwhite border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors" title="若瀏覽器未授權GPS，可點此模擬位置">
+                模擬台北定位
+              </button>
+              <button onclick="simulateUserLocation(22.6245, 120.2830, '高雄鹽埕駁二')" class="px-3 py-2 rounded-xl bg-offwhite border border-latte text-xs text-coffee hover:bg-apricot/40 transition-colors">
+                模擬高雄定位
+              </button>
+            </div>
+          </div>
+
+          ${state.mapState.userLocation ? `
+            <div class="mb-4 px-4 py-2.5 rounded-2xl bg-sage/15 border border-sage/30 flex items-center justify-between text-xs text-coffee">
+              <span>📍 目前定位基準：<strong>${state.mapState.userLocation.label}</strong>（已依距離由近到遠排列咖啡廳）</span>
+              <button onclick="clearUserLocation()" class="text-milktea hover:text-coffee underline">清除定位</button>
+            </div>
+          ` : ''}
+
+          <!-- 左右分割互動地圖工作區 -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 左側店家清單 -->
+            <div class="lg:col-span-4 bg-white rounded-3xl border border-latte p-4 shadow-soft max-h-[560px] overflow-y-auto space-y-3 order-2 lg:order-1">
+              <div class="px-2 py-1 flex items-center justify-between border-b border-latte/60 pb-2.5">
+                <span class="text-xs font-semibold text-coffee">地圖顯示店家 (${mapCafes.length})</span>
+                <span class="text-[11px] text-milktea">點擊卡片聚焦標記</span>
+              </div>
+
+              ${mapCafes.map(cafe => {
+                const stats = getCafeStats(cafe.id);
+                return `
+                  <div
+                    onclick="focusMapCafe('${cafe.id}')"
+                    class="p-3.5 rounded-2xl bg-cream/70 hover:bg-apricot/30 border border-latte/60 cursor-pointer transition-all flex gap-3 items-center"
+                  >
+                    <img src="${cafe.image_url}" onerror="this.onerror=null; this.src='${CAFE_IMAGES.fallback}';" alt="${cafe.name}" class="w-16 h-16 rounded-xl object-cover shrink-0" />
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="text-[11px] text-milktea">${cafe.city}・${cafe.district}</span>
+                        ${cafe.distanceKm !== undefined ? `<span class="text-[11px] font-semibold text-sage">${cafe.distanceKm.toFixed(1)} km</span>` : `<span class="text-[11px] text-coffee">${cafe.price_range}</span>`}
+                      </div>
+                      <h4 class="font-serif text-sm font-semibold text-espresso truncate mt-0.5">${cafe.name}</h4>
+                      <div class="flex items-center justify-between mt-1.5">
+                        <span class="text-[11px] text-amber-700 font-medium">★ ${stats.avg}</span>
+                        <button onclick="event.stopPropagation(); navigateTo('detail', '${cafe.id}')" class="text-[11px] text-coffee underline hover:text-espresso">查看詳情</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 右側 Leaflet 互動式地圖容器 -->
+            <div class="lg:col-span-8 bg-white rounded-3xl border border-latte overflow-hidden shadow-soft relative h-[440px] sm:h-[560px] order-1 lg:order-2">
+              <div id="main-explore-map" class="w-full h-full"></div>
+              <div class="absolute bottom-3 left-3 z-20 bg-cream/90 backdrop-blur-xs px-3 py-1.5 rounded-full border border-latte text-[11px] text-coffee/80">
+                地圖圖資：OpenStreetMap / Carto Voyager（免 API Key 即時互動版）
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function initMainExploreMap() {
+      const container = document.getElementById('main-explore-map');
+      if (!container || !window.L) return;
+
+      // 預設台灣中心視角
+      let center = [23.85, 120.95];
+      let zoom = 7;
+
+      const filtered = state.cafes.filter(c => state.mapState.city === '全部縣市' || c.city === state.mapState.city);
+
+      if (state.mapState.userLocation) {
+        center = [state.mapState.userLocation.lat, state.mapState.userLocation.lng];
+        zoom = 13;
+      } else if (state.mapState.city !== '全部縣市' && filtered.length > 0) {
+        center = [filtered[0].latitude, filtered[0].longitude];
+        zoom = 12;
+      }
+
+      const map = L.map(container).setView(center, zoom);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 19
+      }).addTo(map);
+
+      state.mapState.instance = map;
+      state.mapState.markers = {};
+
+      // 繪製使用者定位標記
+      if (state.mapState.userLocation) {
+        const userIcon = L.divIcon({
+          className: 'user-pin',
+          html: `<div style="background:#879886;color:#FAF8F5;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #FAF8F5;box-shadow:0 0 0 4px rgba(135,152,134,0.35);font-size:12px;">我</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+        L.marker([state.mapState.userLocation.lat, state.mapState.userLocation.lng], { icon: userIcon })
+          .addTo(map)
+          .bindPopup(`<div class="p-3 text-xs font-medium text-espresso">📍 您的位置：${state.mapState.userLocation.label}</div>`);
+      }
+
+      // 繪製所有咖啡廳標記
+      filtered.forEach(cafe => {
+        const stats = getCafeStats(cafe.id);
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cafe.name.replace('【示範測試資料】', '') + ' ' + cafe.address.replace('（示範地址）', ''))}`;
+
+        const pinIcon = L.divIcon({
+          className: 'cafe-map-pin',
+          html: `<div style="background:#5C4738;color:#FAF8F5;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #FAF8F5;box-shadow:0 4px 12px rgba(58,46,37,0.28);font-size:14px;cursor:pointer;">☕</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        const popupHtml = `
+          <div>
+            <img src="${cafe.image_url}" onerror="this.style.display='none'" style="width:100%;height:110px;object-fit:cover;" />
+            <div style="padding:12px;">
+              <div style="font-size:11px;color:#A68A72;">${cafe.city}・${cafe.district}｜${cafe.price_range}</div>
+              <div style="font-family:'Noto Serif TC',serif;font-weight:600;font-size:14px;color:#3A2E25;margin:3px 0;">${cafe.name}</div>
+              <div style="font-size:11px;color:#5C4738;margin-bottom:8px;">★ ${stats.avg} ・ ${cafe.category}</div>
+              <div style="display:flex;gap:6px;">
+                <button onclick="navigateTo('detail', '${cafe.id}')" style="flex:1;background:#5C4738;color:#FAF8F5;border:none;border-radius:8px;padding:6px 8px;font-size:11px;cursor:pointer;">詳細介紹</button>
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="flex:1;background:#F4EFEA;color:#5C4738;border:1px solid #EAE1D6;border-radius:8px;padding:6px 8px;font-size:11px;text-align:center;text-decoration:none;">導航路線</a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const marker = L.marker([cafe.latitude, cafe.longitude], { icon: pinIcon })
+          .addTo(map)
+          .bindPopup(popupHtml);
+
+        state.mapState.markers[cafe.id] = marker;
+      });
+    }
+
+    function handleMapCityChange(city) {
+      state.mapState.city = city;
+      state.mapState.userLocation = null;
+      renderCurrentPage();
+    }
+
+    function focusMapCafe(cafeId) {
+      const cafe = state.cafes.find(c => c.id === cafeId);
+      const marker = state.mapState.markers[cafeId];
+      if (cafe && state.mapState.instance) {
+        state.mapState.instance.flyTo([cafe.latitude, cafe.longitude], 15, { duration: 0.8 });
+        if (marker) marker.openPopup();
+      }
+    }
+
+    function findNearbyCafes() {
+      if (!navigator.geolocation) {
+        showToast('您的瀏覽器不支援地理定位，已為您切換模擬台北定位', 'info');
+        simulateUserLocation(25.0330, 121.5354, '台北大安區（預設模擬）');
+        return;
+      }
+      showToast('正在取得您的目前位置...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.mapState.city = '全部縣市';
+          state.mapState.userLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            label: '目前 GPS 所在位置'
+          };
+          renderCurrentPage();
+          showToast('已依據您的位置排序附近咖啡廳！', 'success');
+        },
+        () => {
+          showToast('無法取得瀏覽器 GPS 權限，已自動使用模擬定位示範', 'info');
+          simulateUserLocation(25.0330, 121.5354, '台北大安區（示範定位）');
+        },
+        { timeout: 6000 }
+      );
+    }
+
+    function simulateUserLocation(lat, lng, label) {
+      state.mapState.city = '全部縣市';
+      state.mapState.userLocation = { lat, lng, label };
+      renderCurrentPage();
+      showToast(`已定位至「${label}」並計算周邊距離`, 'success');
+    }
+
+    function clearUserLocation() {
+      state.mapState.userLocation = null;
+      renderCurrentPage();
+    }
+
+    // Haversine 球面距離公式 (公里)
+    function calcHaversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    // ==================== 5. 探店分享 REVIEWS ====================
+    function renderReviewsPage() {
+      return `
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <span class="font-handwriting text-2xl text-milktea block">Cafe Diary Stories</span>
+              <h1 class="font-serif text-3xl font-semibold text-espresso">會員探店心得分享</h1>
+              <p class="text-sm text-coffee/75 mt-1">閱讀同好們的真實品飲筆記，也歡迎上傳照片記錄你的咖啡足跡</p>
+            </div>
+
+            <button onclick="openReviewModal()" class="px-5 py-3 rounded-full bg-coffee text-cream text-xs sm:text-sm font-medium hover:bg-espresso transition-colors inline-flex items-center gap-2 shadow-soft self-start">
+              <i data-lucide="pen-line" class="w-4 h-4"></i>
+              <span>發布新探店文章</span>
+            </button>
+          </div>
+
+          <!-- 心得時間軸列表 -->
+          <div class="space-y-6">
+            ${state.reviews.map(rev => renderReviewItemCard(rev, true)).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewItemCard(rev, showCafeLink = true) {
+      const cafe = state.cafes.find(c => c.id === rev.cafe_id);
+      const isOwner = state.user && state.user.id === rev.user_id;
+
+      return `
+        <article class="bg-white rounded-3xl border border-latte p-5 sm:p-7 shadow-soft transition-all">
+          <div class="flex items-start justify-between gap-4 mb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-apricot/60 border border-latte text-coffee font-serif font-semibold text-sm flex items-center justify-center">
+                ${(rev.username || '旅')[0]}
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-sm font-semibold text-espresso">${rev.username || '咖啡旅人'}</h4>
+                  ${isOwner ? '<span class="px-2 py-0.5 rounded-full bg-sage/20 text-sage text-[10px] font-medium">我的文章</span>' : ''}
+                </div>
+                <span class="text-xs text-milktea">${formatDate(rev.created_at)}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              ${renderStars(rev.rating, 'w-4 h-4')}
+              ${isOwner ? `
+                <div class="flex items-center gap-1 ml-2">
+                  <button onclick="openReviewModal('${rev.cafe_id}', '${rev.id}')" title="編輯文章" class="p-1.5 rounded-lg text-milktea hover:bg-offwhite hover:text-coffee transition-colors">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="confirmDeleteReview('${rev.id}')" title="刪除文章" class="p-1.5 rounded-lg text-milktea hover:bg-red-50 hover:text-red-700 transition-colors">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          ${(showCafeLink && cafe) ? `
+            <div class="mb-3">
+              <button onclick="navigateTo('detail', '${cafe.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-offwhite hover:bg-apricot/40 text-xs font-medium text-coffee transition-colors">
+                <i data-lucide="coffee" class="w-3.5 h-3.5 text-milktea"></i>
+                <span>${cafe.name}</span>
+                <span class="text-milktea">(${cafe.city})</span>
+              </button>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 ${rev.image_url ? 'sm:grid-cols-12' : ''} gap-5 items-start">
+            <div class="${rev.image_url ? 'sm:col-span-8' : ''}">
+              <p class="text-sm text-coffee/90 leading-loose whitespace-pre-line">${rev.content}</p>
+            </div>
+            ${rev.image_url ? `
+              <div class="sm:col-span-4 rounded-2xl overflow-hidden border border-latte/70 aspect-[4/3] bg-offwhite">
+                <img src="${rev.image_url}" onerror="this.parentElement.style.display='none'" alt="探店分享照片" class="w-full h-full object-cover" />
+              </div>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }
+
+    // ==================== 6. 會員中心 MY ACCOUNT ====================
+    function renderAccountPage() {
+      if (!state.user) {
+        return `
+          <div class="max-w-md mx-auto px-4 py-16 animate-fade-in">
+            <div class="bg-white rounded-[32px] border border-latte p-8 text-center shadow-soft">
+              <div class="w-16 h-16 rounded-full bg-offwhite border border-latte mx-auto flex items-center justify-center text-coffee mb-4">
+                <i data-lucide="user-round" class="w-7 h-7"></i>
+              </div>
+              <h2 class="font-serif text-2xl font-semibold text-espresso mb-2">登入 Cafe Diary 會員中心</h2>
+              <p class="text-xs sm:text-sm text-milktea leading-relaxed mb-6">
+                登入後即可管理您的咖啡廳收藏清單、編輯個人暱稱，以及新增、修改或刪除您發布的探店隨筆。
+              </p>
+              <div class="space-y-3">
+                <button onclick="openAuthModal('login')" class="w-full py-3 rounded-xl bg-coffee text-cream text-sm font-medium hover:bg-espresso transition-colors">
+                  會員登入 / 註冊帳號
+                </button>
+                <button onclick="quickDemoLogin()" class="w-full py-2.5 rounded-xl bg-offwhite border border-latte text-xs font-medium text-coffee hover:bg-apricot/40 transition-colors">
+                  一鍵使用示範會員帳號登入
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const myReviews = state.reviews.filter(r => r.user_id === state.user.id);
+      const myFavoriteCafes = state.cafes.filter(c => state.favorites.includes(c.id));
+
+      return `
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
+          <!-- 個人資料卡 -->
+          <div class="bg-white rounded-[32px] border border-latte p-6 sm:p-8 shadow-soft mb-8">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div class="flex items-center gap-4">
+                <div class="w-16 h-16 rounded-full bg-apricot/70 border border-milktea/40 flex items-center justify-center font-serif text-2xl font-semibold text-espresso">
+                  ${(state.user.username || '旅')[0]}
+                </div>
+                <div>
+                  <span class="text-xs text-sage font-medium">Cafe Diary 認證會員</span>
+                  <h1 class="font-serif text-2xl font-semibold text-espresso mt-0.5">${state.user.username}</h1>
+                  <p class="text-xs text-milktea mt-0.5">${state.user.email}</p>
+                </div>
+              </div>
+
+              <!-- 修改暱稱表單與登出 -->
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <form onsubmit="handleUpdateUsername(event)" class="flex items-center gap-2">
+                  <input
+                    type="text"
+                    id="account-new-username"
+                    value="${state.user.username}"
+                    required
+                    placeholder="輸入新暱稱"
+                    class="px-3.5 py-2 rounded-xl bg-cream border border-latte text-xs sm:text-sm focus:outline-none focus:border-milktea"
+                  />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-offwhite border border-latte text-xs sm:text-sm font-medium text-coffee hover:bg-apricot/40 transition-colors shrink-0">
+                    更新暱稱
+                  </button>
+                </form>
+
+                <button onclick="handleLogout()" class="px-4 py-2 rounded-xl border border-red-200 text-red-700 text-xs sm:text-sm font-medium hover:bg-red-50 transition-colors">
+                  登出帳號
+                </button>
+              </div>
+            </div>
+
+            <!-- 數據總覽 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-latte/70">
+              <div class="bg-offwhite/70 rounded-2xl p-4">
+                <span class="text-xs text-milktea block">已收藏咖啡廳</span>
+                <span class="font-serif text-2xl font-semibold text-espresso mt-1 block">${myFavoriteCafes.length} 間</span>
+              </div>
+              <div class="bg-offwhite/70 rounded-2xl p-4">
+                <span class="text-xs text-milktea block">已發布探店隨筆</span>
+                <span class="font-serif text-2xl font-semibold text-espresso mt-1 block">${myReviews.length} 篇</span>
+              </div>
+              <div class="bg-offwhite/70 rounded-2xl p-4 col-span-2 sm:col-span-1">
+                <span class="text-xs text-milktea block">資料庫儲存狀態</span>
+                <span class="text-xs font-medium text-sage mt-2 block">${state.supabase.connected ? 'Supabase 雲端同步中' : '本機瀏覽器持久化儲存'}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 我的收藏清單 -->
+          <section class="mb-12">
+            <div class="flex items-center justify-between mb-5">
+              <h2 class="font-serif text-xl sm:text-2xl font-semibold text-espresso">我的收藏咖啡廳 (${myFavoriteCafes.length})</h2>
+              <button onclick="navigateTo('explore')" class="text-xs text-coffee hover:underline">繼續探索更多 →</button>
+            </div>
+
+            ${myFavoriteCafes.length > 0 ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                ${myFavoriteCafes.map(cafe => renderCafeCard(cafe)).join('')}
+              </div>
+            ` : `
+              <div class="bg-white rounded-3xl border border-latte p-8 text-center">
+                <p class="text-sm text-milktea mb-4">您尚未收藏任何咖啡廳，快去探索頁面點擊書籤收藏吧！</p>
+                <button onclick="navigateTo('explore')" class="px-5 py-2 rounded-full bg-coffee text-cream text-xs font-medium hover:bg-espresso">前往探索咖啡廳</button>
+              </div>
+            `}
+          </section>
+
+          <!-- 我發布的探店文章管理 -->
+          <section>
+            <div class="flex items-center justify-between mb-5">
+              <h2 class="font-serif text-xl sm:text-2xl font-semibold text-espresso">我的探店文章管理 (${myReviews.length})</h2>
+              <button onclick="openReviewModal()" class="px-4 py-2 rounded-full bg-coffee text-cream text-xs font-medium hover:bg-espresso inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增探店文章
+              </button>
+            </div>
+
+            ${myReviews.length > 0 ? `
+              <div class="space-y-4">
+                ${myReviews.map(rev => renderReviewItemCard(rev, true)).join('')}
+              </div>
+            ` : `
+              <div class="bg-white rounded-3xl border border-latte p-8 text-center">
+                <p class="text-sm text-milktea mb-4">您還沒有發布過探店文章，分享您的第一杯咖啡體驗吧！</p>
+                <button onclick="openReviewModal()" class="px-5 py-2 rounded-full bg-coffee text-cream text-xs font-medium hover:bg-espresso">撰寫第一篇心得</button>
+              </div>
+            `}
+          </section>
+        </div>
+      `;
+    }
+
+    // ==================== 會員驗證與資料管理 (Supabase Auth + Local Fallback) ====================
+    let authModalMode = 'login';
+
+    function renderHeaderAuth() {
+      const area = document.getElementById('header-auth-area');
+      if (!area) return;
+
+      if (state.user) {
+        area.innerHTML = `
+          <button onclick="navigateTo('account')" class="inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-offwhite border border-latte hover:bg-apricot/35 transition-colors">
+            <span class="w-6 h-6 rounded-full bg-coffee text-cream text-xs font-serif flex items-center justify-center">${(state.user.username || '旅')[0]}</span>
+            <span class="text-xs font-medium text-espresso max-w-[90px] truncate">${state.user.username}</span>
+          </button>
+        `;
+      } else {
+        area.innerHTML = `
+          <button onclick="openAuthModal('login')" class="px-4 py-2 rounded-full bg-coffee text-cream text-xs font-medium hover:bg-espresso transition-colors shadow-xs">
+            登入 / 註冊
+          </button>
+        `;
+      }
+    }
+
+    function openAuthModal(mode = 'login') {
+      switchAuthTab(mode);
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal').classList.add('hidden');
+    }
+
+    function switchAuthTab(mode) {
+      authModalMode = mode;
+      const loginTab = document.getElementById('tab-login');
+      const signupTab = document.getElementById('tab-signup');
+      const userGroup = document.getElementById('auth-username-group');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const title = document.getElementById('auth-modal-title');
+
+      if (mode === 'login') {
+        loginTab.className = 'py-2 rounded-xl text-sm font-medium bg-cream text-coffee shadow-xs transition-all';
+        signupTab.className = 'py-2 rounded-xl text-sm font-medium text-milktea hover:text-coffee transition-all';
+        userGroup.classList.add('hidden');
+        submitBtn.textContent = '立即登入';
+        title.textContent = '歡迎回來，咖啡旅人';
+      } else {
+        signupTab.className = 'py-2 rounded-xl text-sm font-medium bg-cream text-coffee shadow-xs transition-all';
+        loginTab.className = 'py-2 rounded-xl text-sm font-medium text-milktea hover:text-coffee transition-all';
+        userGroup.classList.remove('hidden');
+        submitBtn.textContent = '建立會員帳號';
+        title.textContent = '加入 Cafe Diary 咖啡生活誌';
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const usernameInput = document.getElementById('auth-username').value.trim();
+
+      // 若已連線 Supabase，優先使用 Supabase Auth
+      if (state.supabase.connected && state.supabase.client) {
+        const sb = state.supabase.client;
+        try {
+          if (authModalMode === 'signup') {
+            const { data, error } = await sb.auth.signUp({ email, password });
+            if (error) throw error;
+            const nickname = usernameInput || email.split('@')[0];
+            if (data.user) {
+              await sb.from('profiles').upsert({ id: data.user.id, username: nickname });
+              state.user = { id: data.user.id, email, username: nickname };
+            }
+            showToast('註冊成功！歡迎加入 Cafe Diary', 'success');
+          } else {
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).single();
+            state.user = {
+              id: data.user.id,
+              email: data.user.email,
+              username: profile?.username || email.split('@')[0]
+            };
+            await syncFromSupabase();
+            showToast(`歡迎回來，${state.user.username}！`, 'success');
+          }
+          closeAuthModal();
+          renderHeaderAuth();
+          renderCurrentPage();
+          return;
+        } catch (err) {
+          showToast(`Supabase 驗證訊息：${err.message}`, 'error');
+          return;
+        }
+      }
+
+      // 本機持久化會員系統
+      const usersDb = JSON.parse(localStorage.getItem('cafediary_users_db') || '{}');
+      if (authModalMode === 'signup') {
+        if (usersDb[email]) {
+          showToast('此 Email 已經註冊過，請直接登入', 'error');
+          return;
+        }
+        const newUser = {
+          id: 'user-' + Date.now(),
+          email,
+          password,
+          username: usernameInput || email.split('@')[0]
+        };
+        usersDb[email] = newUser;
+        localStorage.setItem('cafediary_users_db', JSON.stringify(usersDb));
+        state.user = { id: newUser.id, email: newUser.email, username: newUser.username };
+        localStorage.setItem('cafediary_user', JSON.stringify(state.user));
+        loadUserFavorites(state.user.id);
+        showToast(`註冊成功！歡迎你，${state.user.username}`, 'success');
+      } else {
+        const existing = usersDb[email];
+        if (existing) {
+          if (existing.password !== password) {
+            showToast('密碼不正確，請重新輸入', 'error');
+            return;
+          }
+          state.user = { id: existing.id, email: existing.email, username: existing.username };
+        } else {
+          // 友善體驗：若本機尚無此帳號亦自動建立並登入
+          const autoUser = {
+            id: 'user-' + btoa(email).slice(0, 10),
+            email,
+            password,
+            username: email.split('@')[0]
+          };
+          usersDb[email] = autoUser;
+          localStorage.setItem('cafediary_users_db', JSON.stringify(usersDb));
+          state.user = { id: autoUser.id, email: autoUser.email, username: autoUser.username };
+        }
+        localStorage.setItem('cafediary_user', JSON.stringify(state.user));
+        loadUserFavorites(state.user.id);
+        showToast(`歡迎回來，${state.user.username}！`, 'success');
+      }
+
+      closeAuthModal();
+      renderHeaderAuth();
+      renderCurrentPage();
+    }
+
+    function quickDemoLogin() {
+      state.user = {
+        id: 'demo-user-1',
+        email: 'lin.coffee@cafediary.tw',
+        username: '青田散步的小林'
+      };
+      localStorage.setItem('cafediary_user', JSON.stringify(state.user));
+      loadUserFavorites(state.user.id);
+      if (state.favorites.length === 0) {
+        state.favorites = ['cafe-01', 'cafe-13', 'cafe-16'];
+        saveUserFavorites();
+      }
+      closeAuthModal();
+      renderHeaderAuth();
+      renderCurrentPage();
+      showToast('已使用示範會員「青田散步的小林」登入！', 'success');
+    }
+
+    async function handleLogout() {
+      if (state.supabase.connected && state.supabase.client) {
+        await state.supabase.client.auth.signOut();
+      }
+      state.user = null;
+      state.favorites = [];
+      localStorage.removeItem('cafediary_user');
+      renderHeaderAuth();
+      renderCurrentPage();
+      showToast('已安全登出帳號', 'info');
+    }
+
+    async function handleUpdateUsername(e) {
+      e.preventDefault();
+      if (!state.user) return;
+      const newName = document.getElementById('account-new-username').value.trim();
+      if (!newName) return;
+
+      state.user.username = newName;
+      localStorage.setItem('cafediary_user', JSON.stringify(state.user));
+
+      // 同步更新本機會員庫與該會員過往文章暱稱
+      const usersDb = JSON.parse(localStorage.getItem('cafediary_users_db') || '{}');
+      if (usersDb[state.user.email]) {
+        usersDb[state.user.email].username = newName;
+        localStorage.setItem('cafediary_users_db', JSON.stringify(usersDb));
+      }
+      state.reviews.forEach(r => {
+        if (r.user_id === state.user.id) r.username = newName;
+      });
+      saveReviewsToStorage();
+
+      if (state.supabase.connected && state.supabase.client) {
+        await state.supabase.client.from('profiles').update({ username: newName }).eq('id', state.user.id);
+      }
+
+      renderHeaderAuth();
+      renderCurrentPage();
+      showToast('個人暱稱已更新！', 'success');
+    }
+
+    // ==================== 收藏功能 ====================
+    async function toggleFavorite(cafeId) {
+      if (!state.user) {
+        showToast('請先登入會員，即可收藏喜愛的咖啡廳', 'info');
+        openAuthModal('login');
+        return;
+      }
+
+      const idx = state.favorites.indexOf(cafeId);
+      const isAdding = idx === -1;
+
+      if (isAdding) {
+        state.favorites.push(cafeId);
+        showToast('已加入「我的收藏」書籤', 'success');
+      } else {
+        state.favorites.splice(idx, 1);
+        showToast('已從收藏清單移除', 'info');
+      }
+
+      saveUserFavorites();
+
+      // 若連線 Supabase 同步寫入 favorites 資料表
+      if (state.supabase.connected && state.supabase.client) {
+        const sb = state.supabase.client;
+        if (isAdding) {
+          await sb.from('favorites').insert({ user_id: state.user.id, cafe_id: cafeId });
+        } else {
+          await sb.from('favorites').delete().match({ user_id: state.user.id, cafe_id: cafeId });
+        }
+      }
+
+      renderCurrentPage();
+    }
+
+    // ==================== 探店心得 CRUD 與星級評分 ====================
+    let tempUploadedImageDataUrl = '';
+
+    function openReviewModal(preselectCafeId = null, editReviewId = null) {
+      if (!state.user) {
+        showToast('請先登入會員後再發布探店心得', 'info');
+        openAuthModal('login');
+        return;
+      }
+
+      const select = document.getElementById('review-cafe-select');
+      select.innerHTML = state.cafes.map(c => `<option value="${c.id}">${c.city}｜${c.name}</option>`).join('');
+
+      const editIdInput = document.getElementById('review-edit-id');
+      const contentInput = document.getElementById('review-content');
+      const urlInput = document.getElementById('review-image-url');
+      const modalTitle = document.getElementById('review-modal-title');
+      const submitBtn = document.getElementById('review-submit-btn');
+
+      clearReviewImage();
+
+      if (editReviewId) {
+        const targetRev = state.reviews.find(r => r.id === editReviewId);
+        if (!targetRev || targetRev.user_id !== state.user.id) {
+          showToast('您只能修改自己發布的文章', 'error');
+          return;
+        }
+        modalTitle.textContent = '編輯探店隨筆';
+        submitBtn.textContent = '儲存修改';
+        editIdInput.value = targetRev.id;
+        select.value = targetRev.cafe_id;
+        contentInput.value = targetRev.content;
+        setReviewRating(targetRev.rating);
+        if (targetRev.image_url) {
+          if (targetRev.image_url.startsWith('data:')) {
+            tempUploadedImageDataUrl = targetRev.image_url;
+            showReviewImagePreview(targetRev.image_url);
+          } else {
+            urlInput.value = targetRev.image_url;
+            showReviewImagePreview(targetRev.image_url);
+          }
+        }
+      } else {
+        modalTitle.textContent = '撰寫探店隨筆';
+        submitBtn.textContent = '發布心得';
+        editIdInput.value = '';
+        if (preselectCafeId) select.value = preselectCafeId;
+        contentInput.value = '';
+        setReviewRating(5);
+      }
+
+      document.getElementById('review-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeReviewModal() {
+      document.getElementById('review-modal').classList.add('hidden');
+    }
+
+    function setReviewRating(val) {
+      document.getElementById('review-rating-value').value = val;
+      const picker = document.getElementById('star-rating-picker');
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        const active = i <= val;
+        html += `
+          <button type="button" onclick="setReviewRating(${i})" class="p-1 transition-transform hover:scale-110 focus:outline-none">
+            <svg class="w-7 h-7 ${active ? 'text-amber-600 fill-current' : 'text-latte fill-current'}" viewBox="0 0 20 20">
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+            </svg>
+          </button>
+        `;
+      }
+      html += `<span class="ml-2 text-xs font-medium text-coffee">${val} 顆星</span>`;
+      picker.innerHTML = html;
+    }
+
+    function handleReviewImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        tempUploadedImageDataUrl = e.target.result;
+        document.getElementById('review-image-url').value = '';
+        showReviewImagePreview(tempUploadedImageDataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function previewReviewImageUrl(url) {
+      if (url && url.startsWith('http')) {
+        tempUploadedImageDataUrl = '';
+        showReviewImagePreview(url);
+      } else if (!tempUploadedImageDataUrl) {
+        document.getElementById('review-image-preview-wrap').classList.add('hidden');
+      }
+    }
+
+    function showReviewImagePreview(src) {
+      const wrap = document.getElementById('review-image-preview-wrap');
+      const img = document.getElementById('review-image-preview');
+      img.src = src;
+      wrap.classList.remove('hidden');
+    }
+
+    function clearReviewImage() {
+      tempUploadedImageDataUrl = '';
+      const fileInput = document.getElementById('review-image-file');
+      const urlInput = document.getElementById('review-image-url');
+      if (fileInput) fileInput.value = '';
+      if (urlInput) urlInput.value = '';
+      const wrap = document.getElementById('review-image-preview-wrap');
+      if (wrap) wrap.classList.add('hidden');
+    }
+
+    async function handleReviewSubmit(e) {
+      e.preventDefault();
+      if (!state.user) return;
+
+      const editId = document.getElementById('review-edit-id').value;
+      const cafeId = document.getElementById('review-cafe-select').value;
+      const rating = Number(document.getElementById('review-rating-value').value);
+      const content = document.getElementById('review-content').value.trim();
+      const urlVal = document.getElementById('review-image-url').value.trim();
+      const finalImage = tempUploadedImageDataUrl || urlVal || '';
+
+      if (!content) {
+        showToast('請輸入探店心得內容', 'error');
+        return;
+      }
+
+      if (editId) {
+        // 修改既有文章
+        const idx = state.reviews.findIndex(r => r.id === editId);
+        if (idx !== -1 && state.reviews[idx].user_id === state.user.id) {
+          state.reviews[idx] = {
+            ...state.reviews[idx],
+            cafe_id: cafeId,
+            rating,
+            content,
+            image_url: finalImage
+          };
+          saveReviewsToStorage();
+
+          if (state.supabase.connected && state.supabase.client) {
+            await state.supabase.client.from('reviews').update({
+              cafe_id: cafeId,
+              rating,
+              content,
+              image_url: finalImage
+            }).eq('id', editId);
+          }
+          showToast('探店文章已成功更新！', 'success');
+        }
+      } else {
+        // 新增文章
+        const newReview = {
+          id: 'rev-' + Date.now(),
+          user_id: state.user.id,
+          username: state.user.username,
+          cafe_id: cafeId,
+          rating,
+          content,
+          image_url: finalImage,
+          created_at: new Date().toISOString()
+        };
+        state.reviews.unshift(newReview);
+        saveReviewsToStorage();
+
+        if (state.supabase.connected && state.supabase.client) {
+          await state.supabase.client.from('reviews').insert({
+            user_id: state.user.id,
+            cafe_id: cafeId,
+            rating,
+            content,
+            image_url: finalImage
+          });
+        }
+        showToast('感謝分享！您的探店隨筆已發布', 'success');
+      }
+
+      closeReviewModal();
+      renderCurrentPage();
+    }
+
+    function confirmDeleteReview(reviewId) {
+      const target = state.reviews.find(r => r.id === reviewId);
+      if (!target || !state.user || target.user_id !== state.user.id) {
+        showToast('您只能刪除自己發布的文章', 'error');
+        return;
+      }
+
+      const modal = document.getElementById('confirm-modal');
+      const okBtn = document.getElementById('confirm-modal-ok');
+      modal.classList.remove('hidden');
+
+      okBtn.onclick = async () => {
+        state.reviews = state.reviews.filter(r => r.id !== reviewId);
+        saveReviewsToStorage();
+
+        if (state.supabase.connected && state.supabase.client) {
+          await state.supabase.client.from('reviews').delete().eq('id', reviewId);
+        }
+
+        closeConfirmModal();
+        renderCurrentPage();
+        showToast('已刪除該篇探店文章', 'info');
+      };
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    // ==================== Toast 通知訊息 ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgStyle = type === 'success'
+        ? 'bg-espresso text-cream border-milktea'
+        : type === 'error'
+          ? 'bg-red-800 text-cream border-red-900'
+          : 'bg-coffee text-cream border-milktea';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 animate-fade-in ${bgStyle}`;
+      toast.innerHTML = `<span>☕</span><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
